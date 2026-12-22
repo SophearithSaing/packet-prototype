@@ -1,0 +1,9 @@
+[package]
+name = "packet-core"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive", "rc"] }
+uuid = { version = "1", features = ["serde", "v4"] }

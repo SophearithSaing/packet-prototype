@@ -1,4 +1,5 @@
 //! The first transport accepts HTTP requests to this machine only.
+pub mod storage;
 use std::{
     net::Ipv4Addr,
     time::{Duration, Instant},

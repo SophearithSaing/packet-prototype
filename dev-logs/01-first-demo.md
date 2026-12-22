@@ -14,6 +14,6 @@ Status: In progress
 
 **Decision:** Match each reply to its original send and mark it as previous if the inputs changed.
 
-**Problem:** Drafts are lost when the app closes until local storage is ready.
+**Problem:** A broken file or a second window could overwrite saved requests.
 
-**Decision:** Label the workspace “Session only” and keep each open request in its own tab.
+**Decision:** Check the SQLite file version and saved revision before writing, and leave unreadable files alone.

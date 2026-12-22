@@ -1,0 +1,232 @@
+//! Saved templates and navigation. Responses, tasks and editor state stay in memory.
+use serde::{Deserialize, Serialize};
+use std::{collections::HashSet, sync::Arc};
+pub use uuid::Uuid as Id;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Method {
+    Get,
+    #[default]
+    Post,
+    Put,
+    Patch,
+    Delete,
+    Head,
+    Options,
+}
+
+impl Method {
+    pub const ALL: [Self; 7] = [
+        Self::Get,
+        Self::Post,
+        Self::Put,
+        Self::Patch,
+        Self::Delete,
+        Self::Head,
+        Self::Options,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Get => "GET",
+            Self::Post => "POST",
+            Self::Put => "PUT",
+            Self::Patch => "PATCH",
+            Self::Delete => "DELETE",
+            Self::Head => "HEAD",
+            Self::Options => "OPTIONS",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Format {
+    Json,
+    Text,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Case {
+    pub id: Id,
+    pub name: String,
+    pub body: String,
+    pub format: Format,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Request {
+    pub method: Method,
+    pub url: String,
+    pub cases: Vec<Case>,
+    pub selected: Id,
+}
+
+impl Request {
+    pub fn new(method: Method, url: String) -> Self {
+        let selected = Id::new_v4();
+        Self {
+            method,
+            url,
+            selected,
+            cases: vec![Case {
+                id: selected,
+                name: "Standard".into(),
+                body: String::new(),
+                format: Format::Json,
+            }],
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Kind {
+    Collection,
+    Folder,
+    Request(Arc<Request>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Entry {
+    pub id: Id,
+    pub parent: Option<Id>,
+    pub name: String,
+    pub kind: Kind,
+}
+
+impl Entry {
+    pub fn new(name: &str, parent: Option<Id>, kind: Kind) -> Self {
+        Self {
+            id: Id::new_v4(),
+            name: name.trim().into(),
+            parent,
+            kind,
+        }
+    }
+
+    pub fn request(&self) -> Option<&Request> {
+        match &self.kind {
+            Kind::Request(request) => Some(request),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Library {
+    pub entries: Vec<Entry>,
+    pub tabs: Vec<Id>,
+    pub active: Option<Id>,
+    pub recent: Vec<Id>,
+}
+
+impl Library {
+    pub fn get(&self, id: Id) -> Option<&Entry> {
+        self.entries.iter().find(|entry| entry.id == id)
+    }
+
+    pub fn remember(&mut self, id: Id) {
+        self.recent.retain(|&old| old != id);
+        self.recent.insert(0, id);
+        self.recent.truncate(10);
+    }
+
+    pub fn upsert(&mut self, entry: Entry) {
+        if let Some(existing) = self.entries.iter_mut().find(|e| e.id == entry.id) {
+            *existing = entry;
+        } else {
+            self.entries.push(entry);
+        }
+    }
+
+    /// Entries are stored parent-first. Requiring a previously seen parent also rejects cycles.
+    pub fn validate(&self) -> Result<(), &'static str> {
+        let mut ids = HashSet::new();
+        let mut names = HashSet::new();
+        let mut containers = HashSet::new();
+        let mut requests = HashSet::new();
+        for entry in &self.entries {
+            if !ids.insert(entry.id) {
+                return Err("Duplicate workspace ID.");
+            }
+            if entry.name.trim().is_empty() || entry.name.trim() != entry.name {
+                return Err("Enter a name.");
+            }
+            if !names.insert((entry.parent, &entry.name)) {
+                return Err("This location already has an item with that name.");
+            }
+            if entry.parent.is_some_and(|id| !containers.contains(&id)) {
+                return Err("Choose an existing collection or folder.");
+            }
+            match &entry.kind {
+                Kind::Collection if entry.parent.is_some() => {
+                    return Err("Collections must be at the top level.");
+                }
+                Kind::Folder if entry.parent.is_none() => {
+                    return Err("Choose a parent for this folder.");
+                }
+                Kind::Folder | Kind::Collection => {
+                    containers.insert(entry.id);
+                }
+                Kind::Request(request) => {
+                    requests.insert(entry.id);
+                    let mut labels = HashSet::new();
+                    for case in &request.cases {
+                        if !ids.insert(case.id)
+                            || case.name.trim().is_empty()
+                            || !labels.insert(case.name.trim())
+                        {
+                            return Err("Each payload needs a unique ID and name.");
+                        }
+                    }
+                    if !request.cases.iter().any(|case| case.id == request.selected) {
+                        return Err("Missing selected payload.");
+                    }
+                }
+            }
+        }
+        for list in [&self.tabs, &self.recent] {
+            let mut seen = HashSet::new();
+            if list
+                .iter()
+                .any(|id| !requests.contains(id) || !seen.insert(id))
+            {
+                return Err("Invalid request list.");
+            }
+        }
+        if self.active.is_some_and(|id| !self.tabs.contains(&id)) {
+            return Err("Invalid active tab.");
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn folders_need_a_real_parent_and_unique_sibling_names() {
+        let mut library = Library::default();
+        let root = Entry::new("API", None, Kind::Collection);
+        let folder = Entry::new("Orders", Some(root.id), Kind::Folder);
+        library.upsert(folder.clone());
+        assert!(library.validate().is_err());
+        library.entries.insert(0, root.clone());
+        library.upsert(Entry::new("Orders", Some(folder.id), Kind::Folder));
+        library.validate().unwrap();
+        library.upsert(Entry::new(" Orders ", Some(root.id), Kind::Folder));
+        assert!(library.validate().is_err());
+    }
+
+    #[test]
+    fn reject_invalid_tabs_and_empty_payload_sets() {
+        let mut library = Library::default();
+        library.tabs.push(Id::new_v4());
+        assert!(library.validate().is_err());
+        library.tabs.clear();
+        let mut request = Request::new(Method::Get, String::new());
+        request.cases.clear();
+        library.upsert(Entry::new("test", None, Kind::Request(request.into())));
+        assert!(library.validate().is_err());
+    }
+}
