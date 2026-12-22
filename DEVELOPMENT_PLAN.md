@@ -33,6 +33,8 @@ Start with a Rust 2024 Cargo workspace. Test Linux first on the available develo
 
 ## Delivery sequence
 
+Keep one file per milestone in [dev-logs/](dev-logs/). Use `NN-short-name.md`. Record each problem and decision in plain language, one sentence each. Update the status as work progresses.
+
 ### 0. Prove the native window and editor
 
 - Create the workspace, pin the GPUI pair and commit `Cargo.lock`. Start with `gpui_platform::application()` and enable `wayland` and `x11` on `gpui_platform` for Linux. Verify the build and launch on a real display. This host has Rust 1.100.1; `pkg-config` could not locate xkbcommon, Wayland client, XCB, Fontconfig or Vulkan metadata. Check actual linker requirements before installing development packages.
