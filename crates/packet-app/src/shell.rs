@@ -30,6 +30,7 @@ actions!(
     [
         NewRequest,
         ManageEnvironments,
+        SetCollectionAuth,
         NewCollection,
         NewFolder,
         ToggleExplorer,
@@ -451,6 +452,9 @@ impl Render for Shell {
                 .flex()
                 .flex_col()
                 .key_context("Packet")
+                .on_action(cx.listener(|shell, _: &SetCollectionAuth, window, cx| {
+                    shell.collection_auth(window, cx)
+                }))
                 .on_action(cx.listener(|shell, _: &ManageEnvironments, window, cx| {
                     shell.environments(None, window, cx)
                 }))

@@ -1,3 +1,4 @@
+mod auth;
 mod fields;
 mod response;
 mod send;
@@ -81,6 +82,7 @@ pub fn bind_keys(cx: &mut App) {
 pub type SharedClient = Rc<OnceCell<Result<HttpClient, &'static str>>>;
 
 pub struct Workspace {
+    auth_panel: auth::Panel,
     table: fields::Table,
     environment: Option<packet_core::Environment>,
     inherited: packet_core::Auth,
@@ -112,6 +114,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.jars = jars.clone();
+        self.auth_panel.collection = library.collection(parent).map(|e| e.name.clone());
         let environment = library.environment().cloned();
         let inherited = library
             .collection(parent)
@@ -200,6 +203,7 @@ impl Workspace {
         tab_scroll.scroll_to_item(active);
         url.focus_handle(cx).focus(window, cx);
         Self {
+            auth_panel: auth::Panel::new(&request.fields.auth, window, cx),
             table: fields::Table::default(),
             environment: None,
             inherited: packet_core::Auth::default(),
@@ -350,6 +354,9 @@ impl Workspace {
     }
 
     fn body_pane(&self, cx: &Context<Self>) -> Div {
+        if self.table.page == fields::Page::Auth {
+            return self.auth_pane(cx);
+        }
         if self.table.page != fields::Page::Body {
             return self.fields_pane(cx);
         }

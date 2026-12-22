@@ -54,6 +54,16 @@ impl Environment {
 
     pub fn validate(&self) -> Check<()> {
         let mut names = HashSet::new();
+        if self.id.is_nil() {
+            return Err("Invalid environment identifier.");
+        }
+        if self
+            .variables
+            .iter()
+            .any(|v| sensitive(&v.name) && matches!(&v.value,Value::Text(text) if !text.is_empty()))
+        {
+            return Err("Mark credential variables as Secret before saving.");
+        }
         for name in std::iter::once(&self.name).chain(self.variables.iter().map(|v| &v.name)) {
             if name.is_empty() || name.trim() != name || name.contains(['{', '}', '\r', '\n']) {
                 return Err("Use nonempty names without braces or surrounding spaces.");
@@ -355,7 +365,16 @@ impl Target<'_> {
         let missing = "Set a credential for this environment in Auth.";
         let value = match &auth.credential {
             Credential::Missing => return Err(missing),
-            Credential::Variable(key) => self.variable(key, true)?,
+            Credential::Variable(key) => {
+                if self.environment.is_some_and(|env| {
+                    env.variables
+                        .iter()
+                        .any(|v| v.name == *key && matches!(v.value, Value::Text(_)))
+                }) {
+                    return Err("Choose a Secret variable for authentication.");
+                }
+                self.variable(key, true)?
+            }
             Credential::Stored(map) => self
                 .credentials
                 .read(scope, *map.get(&scope.unwrap_or_default()).ok_or(missing)?)?,
@@ -592,6 +611,63 @@ mod tests {
             Some("A manual header conflicts with Auth.")
         );
         assert!(request.safe_to_store().is_err());
+    }
+
+    #[test]
+    fn auth_uses_only_the_selected_environment_and_encodes_query_keys() {
+        struct Keys(Id);
+        impl Credentials for Keys {
+            fn read(&self, scope: Option<Id>, _: Id) -> Check<String> {
+                if scope == Some(self.0) {
+                    Ok("p&ss".into())
+                } else {
+                    Err("unexpected scope")
+                }
+            }
+            fn write(&self, _: Option<Id>, _: Id, _: &str) -> Check<()> {
+                unreachable!()
+            }
+        }
+        let env = Environment::new("A");
+        let other = Environment::new("B");
+        let credentials = Keys(env.id);
+        let target = Target {
+            environment: Some(&env),
+            credentials: &credentials,
+        };
+        let mut request = Request::new(Method::Get, "https://example.com".into());
+        let mut auth = Auth {
+            name: "user".into(),
+            scheme: Scheme::Basic,
+            credential: Credential::Stored([(env.id, Id::new_v4())].into()),
+        };
+        let basic = target.resolve(&request, &auth).unwrap();
+        assert_eq!(
+            basic.headers[0].1.to_str().unwrap(),
+            format!("Basic {}", STANDARD.encode("user:p&ss"))
+        );
+        auth.scheme = Scheme::HeaderKey;
+        auth.name = "X-Api-Key".into();
+        assert_eq!(
+            target.resolve(&request, &auth).unwrap().headers[0].0,
+            "x-api-key"
+        );
+        auth.scheme = Scheme::QueryKey;
+        assert_eq!(
+            target.resolve(&request, &auth).unwrap().url.query(),
+            Some("X-Api-Key=p%26ss")
+        );
+        let other = Target {
+            environment: Some(&other),
+            credentials: &credentials,
+        };
+        assert_eq!(
+            other.resolve(&request, &auth).err(),
+            Some("Set a credential for this environment in Auth.")
+        );
+        request.fields.auth.scheme = Scheme::None;
+        let no_auth = target.resolve(&request, &auth).unwrap();
+        assert!(no_auth.headers.is_empty() && no_auth.url.query().is_none());
     }
 
     #[test]

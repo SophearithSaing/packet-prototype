@@ -7,6 +7,7 @@ use packet_services::credentials::Vault;
 pub(super) enum Page {
     Params,
     Headers,
+    Auth,
     #[default]
     Body,
 }
@@ -20,6 +21,7 @@ pub(super) fn bind_keys(cx: &mut App) {
         [
             ("alt-q", Page::Params),
             ("alt-r", Page::Headers),
+            ("alt-a", Page::Auth),
             ("alt-d", Page::Body),
         ]
         .map(|(key, page)| KeyBinding::new(key, Section(page), Some("Workspace"))),
@@ -195,6 +197,11 @@ impl Workspace {
         self.expanded = false;
         self.rename = None;
         self.table.page = page;
+        if page == Page::Auth {
+            self.auth_panel.focus.focus(window, cx);
+            cx.notify();
+            return;
+        }
         if page == Page::Body {
             self.select(self.active, window, cx);
             return;
@@ -314,6 +321,7 @@ impl Workspace {
                         Page::Headers,
                         count(&self.fields.headers) + self.generated(cx).len(),
                     ),
+                    ("Auth", Page::Auth, 0),
                     ("Body", Page::Body, 0),
                 ]
                 .into_iter()
@@ -501,6 +509,16 @@ impl Workspace {
                         .child(div().flex_1().child(name))
                         .child(div().flex_1().child(value))
                 }))
+                .when(self.effective_auth().header().is_some(), |grid| {
+                    grid.child(
+                        button("edit-generated-auth")
+                            .child("Edit generated header in Auth")
+                            .text_color(rgb(ACTIVE))
+                            .on_click(cx.listener(|view, _, window, cx| {
+                                view.section(Page::Auth, window, cx)
+                            })),
+                    )
+                })
             })
     }
 }

@@ -91,6 +91,27 @@ fn query_editor_round_trips_repeated_keys_without_losing_disabled_rows(cx: &mut 
 }
 
 #[gpui::test]
+fn selecting_auth_never_dispatches_and_retains_payload(cx: &mut TestAppContext) {
+    let (workspace, cx) = setup(cx);
+    cx.simulate_keystrokes("alt-a down down");
+    cx.update(|_, cx| {
+        let view = workspace.read(cx);
+        assert_eq!(view.fields.auth.scheme, packet_core::Scheme::Bearer);
+        assert_eq!(view.next_run, 0);
+        assert!(view.payloads[1].response.as_ref().unwrap().previous);
+    });
+    cx.simulate_keystrokes("alt-d");
+    cx.update(|window, cx| {
+        assert!(
+            workspace.read(cx).payloads[1]
+                .body
+                .focus_handle(cx)
+                .is_focused(window)
+        )
+    });
+}
+
+#[gpui::test]
 fn cancelling_production_confirmation_does_not_start_http(cx: &mut TestAppContext) {
     let (workspace, cx) = open_editor(cx, false);
     cx.update(|_, cx| {

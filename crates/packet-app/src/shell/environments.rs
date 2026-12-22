@@ -9,6 +9,35 @@ use packet_core::{Credentials, Environment, Value, Variable};
 use packet_services::credentials::Vault;
 
 impl Shell {
+    pub(super) fn collection_auth(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(draft) = self.drafts.get(self.active) else {
+            return;
+        };
+        let Some(root) = self.library.collection(draft.parent) else {
+            return;
+        };
+        let id = root.id;
+        let auth = draft.editor.read(cx).snapshot(cx).fields.auth;
+        if self.demo || self.phase != Phase::Ready || auth.scheme == packet_core::Scheme::Inherit {
+            return;
+        }
+        let answer = window.prompt(PromptLevel::Warning, &format!("Use {} for {}?",auth.scheme.label(),root.name),
+            Some("All requests that inherit authentication in this collection will use this setting."),
+            &["Cancel","Set default"],cx);
+        cx.spawn_in(window, async move |shell, cx| {
+            if answer.await == Ok(1) {
+                let _ = shell.update_in(cx, |shell, window, cx| {
+                    let mut next = shell.library.clone();
+                    next.collection_auth.insert(id, auth);
+                    shell.write(next, window, cx, |shell, result, _, _| {
+                        shell.error = result.err()
+                    });
+                });
+            }
+        })
+        .detach();
+    }
+
     pub(super) fn environment_menu(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let shell = cx.weak_entity();
         let current = self.library.active_environment;

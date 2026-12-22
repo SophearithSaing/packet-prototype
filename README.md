@@ -54,6 +54,11 @@ Secret before entering credentials. Secret values require a working OS
 credential store (Secret Service on Linux). There is no plaintext fallback.
 Duplicating an environment leaves secret values and session cookies behind.
 
+Alt+A opens Auth. Choose a secret variable or store a credential for the
+current environment, then save the request. **Use as collection default**
+sets the scheme for requests using Inherit. Query API keys always trigger
+a warning because server logs can record the URL.
+
 Inspect a response with Alt+B (body), Alt+H (headers), or Alt+C (received
 cookies). Alt+P switches pretty/raw JSON, Alt+F opens Find, Alt+W wraps lines,
 and Alt+X expands the pane. Ctrl+Shift+C copies the original text body or
