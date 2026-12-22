@@ -85,6 +85,15 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
 
+To exercise the native credential store, run these checks separately. The
+first creates and removes a disposable test credential. The second simulates
+a missing Secret Service on Linux.
+
+```sh
+cargo test -p packet-services --locked native_vault_round_trip -- --ignored
+DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null cargo test -p packet-services --locked unavailable_secret_service -- --ignored
+```
+
 ## Assets
 
 The executable embeds the [Packet mark](packet-handoff/source/design-system/brand/README.md),

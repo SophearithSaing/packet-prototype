@@ -41,3 +41,38 @@ impl Credentials for Vault {
         Err(UNAVAILABLE)
     }
 }
+
+#[cfg(all(test, any(target_os = "linux", target_os = "macos", windows)))]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "writes and removes a disposable entry in the desktop credential store"]
+    fn native_vault_round_trip() {
+        let key = Id::new_v4();
+        let scope = Some(Id::new_v4());
+        let value = Id::new_v4().to_string();
+        Vault.write(scope, key, &value).unwrap();
+        let same = Vault.read(scope, key);
+        let other = Vault.read(Some(Id::new_v4()), key);
+        let unscoped = Vault.read(None, key);
+        entry(scope, key).unwrap().delete_credential().unwrap();
+        assert!(same.is_ok_and(|text| text == value));
+        assert!(other.is_err() && unscoped.is_err());
+        assert!(Vault.read(scope, key).is_err());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "run in a process with an unavailable session bus"]
+    fn unavailable_secret_service_blocks_reads_and_writes() {
+        assert_eq!(
+            std::env::var("DBUS_SESSION_BUS_ADDRESS").as_deref(),
+            Ok("unix:path=/dev/null")
+        );
+        let key = Id::new_v4();
+        let scope = Some(Id::new_v4());
+        assert_eq!(Vault.write(scope, key, "test-secret"), Err(UNAVAILABLE));
+        assert_eq!(Vault.read(scope, key).err(), Some(UNAVAILABLE));
+    }
+}
