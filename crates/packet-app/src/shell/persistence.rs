@@ -30,6 +30,11 @@ impl Shell {
                 self.phase = Phase::Ready;
                 self.store = Some(store);
                 self.library = library;
+                self.explorer.visible = self
+                    .library
+                    .entries
+                    .iter()
+                    .any(|e| e.kind == Kind::Collection);
                 for id in self.library.tabs.clone() {
                     self.reopen(id, window, cx);
                 }
@@ -84,6 +89,9 @@ impl Shell {
     }
 
     pub fn close_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.phase == Phase::Saving {
+            return;
+        }
         if self.demo || matches!(self.phase, Phase::Loading | Phase::Failed(_)) {
             window.remove_window();
         } else if window.has_active_dialog(cx) {
@@ -229,6 +237,73 @@ mod tests {
     use super::*;
     use gpui::TestAppContext;
     use gpui_component::Root;
+
+    #[gpui::test]
+    fn create_nested_requests_and_rename_without_sending(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            bind_keys(cx);
+            crate::workspace::bind_keys(cx);
+        });
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("workspace");
+        let mut page = None;
+        let (_, cx) = cx.add_window_view(|window, cx| {
+            let shell = cx.new(|cx| {
+                let mut shell = Shell::empty(false, cx);
+                shell.loaded(Store::open(&path), window, cx);
+                shell
+            });
+            page = Some(shell.clone());
+            Root::new(shell, window, cx)
+        });
+        let shell = page.unwrap();
+        let key = |key: &str| {
+            format!(
+                "{}-{key}",
+                if cfg!(target_os = "macos") {
+                    "cmd"
+                } else {
+                    "ctrl"
+                }
+            )
+        };
+        for (shortcut, name) in [
+            ("shift-n", "Store"),
+            ("alt-n", "Orders"),
+            ("alt-n", "Today"),
+            ("n", "Preview"),
+        ] {
+            cx.simulate_keystrokes(&key(shortcut));
+            cx.simulate_input(name);
+            cx.simulate_keystrokes(&key("enter"));
+            cx.run_until_parked();
+            cx.update(|_, cx| {
+                assert_eq!(shell.read(cx).library.entries.last().unwrap().name, name)
+            });
+        }
+        let library = Store::open(&path).unwrap().1;
+        for pair in library.entries.windows(2) {
+            assert_eq!(pair[1].parent, Some(pair[0].id));
+        }
+        cx.simulate_keystrokes(&key("b"));
+        cx.simulate_keystrokes(&key("b"));
+        cx.simulate_keystrokes("f2");
+        cx.simulate_input("Quote");
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        cx.update(|_, cx| {
+            let page = shell.read(cx);
+            assert_eq!(page.drafts[0].name.as_ref(), "Quote");
+            assert_eq!(page.library.entries[3].name, "Quote");
+            assert_eq!(page.library.entries[3].id, library.entries[3].id);
+            assert!(page.client.get().is_none());
+        });
+        cx.simulate_keystrokes("left left");
+        cx.update(|_, cx| assert_eq!(shell.read(cx).rows(cx).len(), 3));
+        cx.simulate_keystrokes("right down enter");
+        cx.update(|_, cx| assert_eq!(shell.read(cx).drafts.len(), 1));
+    }
 
     #[gpui::test]
     fn save_close_discard_and_restore_without_dispatch(cx: &mut TestAppContext) {

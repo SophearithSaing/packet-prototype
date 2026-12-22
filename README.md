@@ -21,6 +21,12 @@ Ctrl+S saves the current request and its payloads. Ctrl+W closes a tab and
 Ctrl+Shift+T reopens a recent request. Use Command on macOS for these shortcuts
 except Ctrl+Tab. Closing an edited tab or window prompts you to save or discard.
 
+Use Ctrl+Shift+N to create a collection and Ctrl+Alt+N to add a folder.
+Ctrl+N defaults to the selected location. Requests created in a collection
+or folder are saved immediately; choose **Local draft** to keep edits in memory.
+Ctrl+B toggles the explorer. Use the arrow keys, Enter, `/` to filter,
+F2 to rename and Delete to remove a selection after confirmation.
+
 The workspace is stored in `workspace.sqlite3` under the local application
 data directory (`~/.local/share/packet` on Linux by default). Set `PACKET_DATA_DIR`
 to use a separate directory. Saved URLs and bodies are plain text; keep secrets

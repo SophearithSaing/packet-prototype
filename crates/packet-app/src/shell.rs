@@ -1,12 +1,18 @@
+mod create;
+mod explorer;
 mod persistence;
+
+use create::Item;
+use explorer::Explorer;
 
 use gpui::{
     App, Decorations, Div, Entity, FocusHandle, FontWeight, KeyBinding, ScrollHandle, SharedString,
     Stateful, WeakEntity, Window, actions, div, prelude::*, px, rgb,
 };
 use gpui_component::{
-    TitleBar, WindowExt,
+    TitleBar, WindowExt, h_resizable,
     input::{Enter, Input, InputState},
+    resizable_panel,
 };
 
 use crate::{
@@ -22,6 +28,9 @@ actions!(
     packet,
     [
         NewRequest,
+        NewCollection,
+        NewFolder,
+        ToggleExplorer,
         NextRequest,
         SaveRequest,
         CloseRequest,
@@ -41,6 +50,33 @@ pub fn bind_keys(cx: &mut App) {
             Some("Packet"),
         ),
         KeyBinding::new("ctrl-tab", NextRequest, Some("Packet")),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-shift-n"
+            } else {
+                "ctrl-shift-n"
+            },
+            NewCollection,
+            Some("Packet"),
+        ),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-alt-n"
+            } else {
+                "ctrl-alt-n"
+            },
+            NewFolder,
+            Some("Packet"),
+        ),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-b"
+            } else {
+                "ctrl-b"
+            },
+            ToggleExplorer,
+            Some("Packet"),
+        ),
         KeyBinding::new(
             if cfg!(target_os = "macos") {
                 "cmd-s"
@@ -95,6 +131,7 @@ enum Phase {
 }
 
 pub struct Shell {
+    explorer: Explorer,
     library: Library,
     store: Option<Store>,
     phase: Phase,
@@ -129,6 +166,7 @@ impl Shell {
 
     fn empty(demo: bool, cx: &mut Context<Self>) -> Self {
         Self {
+            explorer: Explorer::new(cx),
             phase: Phase::Ready,
             store: None,
             error: None,
@@ -173,6 +211,7 @@ impl Shell {
 
     fn select(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.active = index;
+        self.explorer.selected = Some(self.drafts[index].id);
         self.tabs.scroll_to_item(index);
         self.drafts[index]
             .editor
@@ -181,20 +220,7 @@ impl Shell {
     }
 
     fn new_request(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.demo || self.phase != Phase::Ready {
-            return;
-        }
-        let shell = cx.weak_entity();
-        let name = cx.new(|cx| InputState::new(window, cx).placeholder("Request name"));
-        let form = cx.new(|_| CreateRequest {
-            name: name.clone(),
-            shell,
-            error: None,
-        });
-        window.open_dialog(cx, move |dialog, _, _| {
-            dialog.title("New request").w(px(460.)).child(form.clone())
-        });
-        name.update(cx, |field, cx| field.focus(window, cx));
+        self.form(Item::Request, None, window, cx);
     }
 
     fn welcome(&self, cx: &Context<Self>) -> Div {
@@ -262,6 +288,15 @@ impl Shell {
                         "Ctrl N"
                     })
                     .on_click(cx.listener(|shell, _, window, cx| shell.new_request(window, cx))),
+            )
+            .child(
+                button("first-collection")
+                    .mt(px(16.))
+                    .child(icon('\u{f500}'))
+                    .child("New collection")
+                    .on_click(cx.listener(|shell, _, window, cx| {
+                        shell.form(Item::Collection, None, window, cx)
+                    })),
             )
     }
 
@@ -335,6 +370,15 @@ impl Render for Shell {
             .flex()
             .flex_col()
             .key_context("Packet")
+            .on_action(cx.listener(|shell, _: &NewCollection, window, cx| {
+                shell.form(Item::Collection, None, window, cx)
+            }))
+            .on_action(cx.listener(|shell, _: &NewFolder, window, cx| {
+                shell.form(Item::Folder, None, window, cx)
+            }))
+            .on_action(cx.listener(|shell, _: &ToggleExplorer, window, cx| {
+                shell.toggle_explorer(window, cx)
+            }))
             .on_action(
                 cx.listener(|shell, _: &SaveRequest, window, cx| shell.save_active(window, cx)),
             )
@@ -373,6 +417,19 @@ impl Render for Shell {
             .child(
                 bar(56.)
                     .child(signature())
+                    .when(
+                        !self.demo && matches!(self.phase, Phase::Ready | Phase::Saving),
+                        |row| {
+                            row.child(
+                                button("toggle-explorer")
+                                    .aria_label("Toggle collections")
+                                    .child(icon('\u{e9e2}'))
+                                    .on_click(cx.listener(|shell, _, window, cx| {
+                                        shell.toggle_explorer(window, cx)
+                                    })),
+                            )
+                        },
+                    )
                     .child(
                         div()
                             .ml_auto()
@@ -427,12 +484,38 @@ impl Render for Shell {
             }
             _ => {}
         }
-        if let Some(draft) = self.drafts.get(self.active) {
-            page.child(self.request_tabs(cx))
+        let main = div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .min_w_0()
+            .overflow_hidden();
+        let main = if let Some(draft) = self.drafts.get(self.active) {
+            main.child(self.request_tabs(cx))
                 .child(div().flex_1().min_h_0().child(draft.editor.clone()))
         } else {
-            page.child(self.welcome(cx))
-        }
+            main.child(self.welcome(cx))
+        };
+        let content = div().flex_1().min_h_0();
+        page.child(if self.explorer.visible {
+            content.child(
+                h_resizable("explorer-split")
+                    .child(
+                        resizable_panel()
+                            .size(px(264.))
+                            .fixed()
+                            .size_range(px(192.)..px(420.))
+                            .child(self.sidebar(window, cx)),
+                    )
+                    .child(
+                        resizable_panel()
+                            .size_range(px(420.)..gpui::Pixels::MAX)
+                            .child(main),
+                    ),
+            )
+        } else {
+            content.child(main)
+        })
     }
 }
 
@@ -445,99 +528,6 @@ fn primary(id: &'static str) -> Stateful<Div> {
         .text_color(rgb(PAPER))
         .rounded(px(6.))
         .hover(|style| style.bg(rgb(0x354041)))
-}
-
-struct CreateRequest {
-    name: Entity<InputState>,
-    shell: WeakEntity<Shell>,
-    error: Option<&'static str>,
-}
-
-impl CreateRequest {
-    fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(shell) = self.shell.upgrade() else {
-            return;
-        };
-        let value = self.name.read(cx).value();
-        let name = value.trim();
-        self.error = if name.is_empty() {
-            Some("Enter a request name.")
-        } else if shell
-            .read(cx)
-            .drafts
-            .iter()
-            .any(|draft| draft.parent.is_none() && draft.name == name)
-            || shell
-                .read(cx)
-                .library
-                .entries
-                .iter()
-                .any(|entry| entry.parent.is_none() && entry.name == name)
-        {
-            Some("A request already uses that name.")
-        } else {
-            None
-        };
-        if self.error.is_some() {
-            self.name.update(cx, |input, cx| input.focus(window, cx));
-            cx.notify();
-            return;
-        }
-        window.close_dialog(cx);
-        shell.update(cx, |shell, cx| {
-            shell.open(
-                &Entry::new(
-                    name,
-                    None,
-                    Kind::Request(Request::new(Method::Post, String::new()).into()),
-                ),
-                window,
-                cx,
-            )
-        });
-    }
-}
-
-impl Render for CreateRequest {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(12.))
-            .capture_action(cx.listener(|form, _: &Enter, window, cx| {
-                cx.stop_propagation();
-                form.submit(window, cx);
-            }))
-            .child("Request name")
-            .child(Input::new(&self.name).aria_label("Request name"))
-            .when_some(self.error, |form, error| {
-                form.child(div().text_color(rgb(ERROR)).child(error))
-            })
-            .child(
-                div()
-                    .text_size(px(13.))
-                    .text_color(rgb(MUTED))
-                    .child("Local draft. Save to keep this request on this device."),
-            )
-            .child(
-                div()
-                    .flex()
-                    .justify_end()
-                    .items_center()
-                    .gap(px(12.))
-                    .mt(px(8.))
-                    .child(
-                        button("cancel")
-                            .child("Cancel")
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(
-                        primary("create")
-                            .child("Create request")
-                            .on_click(cx.listener(|form, _, window, cx| form.submit(window, cx))),
-                    ),
-            )
-    }
 }
 
 #[cfg(test)]

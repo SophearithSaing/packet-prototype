@@ -21,3 +21,7 @@ Status: In progress
 **Problem:** A user can edit a request while it is being saved.
 
 **Decision:** Mark only the saved revision as clean and keep the tab open if newer edits exist.
+
+**Problem:** Deleting a collection can remove requests that are still being edited.
+
+**Decision:** Require its request tabs to be closed and show how many items will be removed before confirming.
