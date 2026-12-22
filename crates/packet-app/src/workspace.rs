@@ -106,6 +106,26 @@ pub struct Workspace {
 }
 
 impl Workspace {
+    pub fn address(&self, cx: &App) -> String {
+        self.url.read(cx).value().to_string()
+    }
+
+    pub fn cookies_changed(&mut self, scope: Option<Id>, cx: &mut Context<Self>) {
+        if !self.fields.omit_cookies {
+            for case in &mut self.payloads {
+                if scope == self.environment.as_ref().map(|env| env.id) {
+                    if let Some(reply) = &mut case.response {
+                        reply.previous = true;
+                    }
+                    case.pending = None;
+                } else if let Some(reply) = case.inactive.get_mut(&scope) {
+                    reply.previous = true;
+                }
+            }
+        }
+        cx.notify();
+    }
+
     pub fn configure(
         &mut self,
         library: &packet_core::Library,

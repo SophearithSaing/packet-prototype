@@ -1,3 +1,4 @@
+mod cookies;
 mod create;
 mod environments;
 mod explorer;
@@ -30,6 +31,7 @@ actions!(
     [
         NewRequest,
         ManageEnvironments,
+        ManageCookies,
         SetCollectionAuth,
         NewCollection,
         NewFolder,
@@ -45,6 +47,15 @@ actions!(
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-shift-j"
+            } else {
+                "ctrl-shift-j"
+            },
+            ManageCookies,
+            Some("Packet"),
+        ),
         KeyBinding::new(
             if cfg!(target_os = "macos") {
                 "cmd-shift-e"
@@ -452,6 +463,9 @@ impl Render for Shell {
                 .flex()
                 .flex_col()
                 .key_context("Packet")
+                .on_action(
+                    cx.listener(|shell, _: &ManageCookies, window, cx| shell.cookies(window, cx)),
+                )
                 .on_action(cx.listener(|shell, _: &SetCollectionAuth, window, cx| {
                     shell.collection_auth(window, cx)
                 }))
@@ -528,7 +542,17 @@ impl Render for Shell {
                         .when(self.demo, |row| row.child("Offline example"))
                         .when(
                             !self.demo && matches!(self.phase, Phase::Ready | Phase::Saving),
-                            |row| row.child(self.environment_menu(cx)),
+                            |row| {
+                                row.child(
+                                    button("cookies")
+                                        .child(icon('\u{eaac}'))
+                                        .child("Cookies")
+                                        .on_click(cx.listener(|shell, _, window, cx| {
+                                            shell.cookies(window, cx)
+                                        })),
+                                )
+                                .child(self.environment_menu(cx))
+                            },
                         )
                         .when(!self.demo && !self.drafts.is_empty(), |row| {
                             row.child(

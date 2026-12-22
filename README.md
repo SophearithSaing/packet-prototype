@@ -59,6 +59,12 @@ current environment, then save the request. **Use as collection default**
 sets the scheme for requests using Inherit. Query API keys always trigger
 a warning because server logs can record the URL.
 
+Ctrl+Shift+J opens Cookies. Browse jars without changing the request target.
+Alt+N adds a cookie; Ctrl+S saves it in memory. Leave expiry blank for the
+session or enter a future Unix timestamp in seconds. Switch off outgoing
+cookies in the Headers pane. Response → Cookies lists received headers,
+including ones that do not qualify for storage.
+
 Inspect a response with Alt+B (body), Alt+H (headers), or Alt+C (received
 cookies). Alt+P switches pretty/raw JSON, Alt+F opens Find, Alt+W wraps lines,
 and Alt+X expands the pane. Ctrl+Shift+C copies the original text body or
