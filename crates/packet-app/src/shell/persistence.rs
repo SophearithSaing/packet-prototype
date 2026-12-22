@@ -107,9 +107,7 @@ impl Shell {
         }
         if self.demo || matches!(self.phase, Phase::Loading | Phase::Failed(_)) {
             window.remove_window();
-        } else if window.has_active_dialog(cx) {
-            window.close_dialog(cx);
-        } else {
+        } else if !window.has_active_dialog(cx) {
             self.close(Close::Window, window, cx);
         }
     }
@@ -250,6 +248,56 @@ mod tests {
     use super::*;
     use gpui::TestAppContext;
     use gpui_component::Root;
+
+    #[gpui::test]
+    fn environment_selection_is_explicit(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            bind_keys(cx);
+        });
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("workspace");
+        let mut page = None;
+        let (_, cx) = cx.add_window_view(|window, cx| {
+            let shell = cx.new(|cx| {
+                let mut shell = Shell::empty(false, cx);
+                shell.loaded(Store::open(&path), window, cx);
+                shell
+            });
+            page = Some(shell.clone());
+            Root::new(shell, window, cx)
+        });
+        let shell = page.unwrap();
+        let manage = if cfg!(target_os = "macos") {
+            "cmd-shift-e"
+        } else {
+            "ctrl-shift-e"
+        };
+        let save = if cfg!(target_os = "macos") {
+            "cmd-s"
+        } else {
+            "ctrl-s"
+        };
+        cx.simulate_keystrokes(manage);
+        cx.simulate_input("Development");
+        cx.simulate_keystrokes("alt-a alt-v");
+        cx.simulate_input("host");
+        cx.simulate_keystrokes("tab");
+        cx.simulate_input("http://localhost");
+        cx.simulate_keystrokes("alt-n");
+        cx.simulate_input("Staging");
+        cx.simulate_keystrokes(save);
+        cx.run_until_parked();
+        let saved = Store::open(&path).unwrap().1;
+        assert_eq!(saved.environments.len(), 2);
+        assert_eq!(saved.environment().unwrap().name, "Development");
+        assert_eq!(saved.environment().unwrap().variables[0].name, "host");
+        assert_eq!(
+            saved.environment().unwrap().variables[0].value,
+            packet_core::Value::Text("http://localhost".into())
+        );
+        cx.update(|_, cx| assert!(shell.read(cx).client.get().is_none()));
+    }
 
     #[gpui::test]
     fn create_nested_requests_and_rename_without_sending(cx: &mut TestAppContext) {

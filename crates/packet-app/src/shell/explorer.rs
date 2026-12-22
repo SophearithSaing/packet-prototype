@@ -370,5 +370,55 @@ impl Shell {
                             }),
                     ),
             )
+            .child(
+                bar(40.)
+                    .border_t_1()
+                    .justify_between()
+                    .child("Environments")
+                    .child(
+                        button("manage-env")
+                            .aria_label("Manage environments")
+                            .child(icon('\u{e145}'))
+                            .on_click(cx.listener(|shell, _, window, cx| {
+                                shell.environments(None, window, cx)
+                            })),
+                    ),
+            )
+            .child(
+                div()
+                    .id("environment-rail")
+                    .max_h(px(150.))
+                    .overflow_y_scroll()
+                    .children(
+                        self.library
+                            .environments
+                            .iter()
+                            .enumerate()
+                            .map(|(i, env)| {
+                                let id = env.id;
+                                button(("environment", i))
+                                    .h(px(34.))
+                                    .w_full()
+                                    .justify_start()
+                                    .px(px(20.))
+                                    .child(
+                                        div()
+                                            .text_color(rgb(if env.production {
+                                                ERROR
+                                            } else {
+                                                FOCUS
+                                            }))
+                                            .child("●"),
+                                    )
+                                    .child(div().flex_1().truncate().child(env.name.clone()))
+                                    .when(self.library.active_environment == Some(id), |row| {
+                                        row.child("✓")
+                                    })
+                                    .on_click(cx.listener(move |shell, _, window, cx| {
+                                        shell.environments(Some(id), window, cx)
+                                    }))
+                            }),
+                    ),
+            )
     }
 }

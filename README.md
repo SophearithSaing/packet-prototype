@@ -46,6 +46,14 @@ values in the table are decoded. Keep repeated fields on separate rows.
 For URL-encoded and multipart text fields, use one `name=value` per line.
 The `<>` button copies a cURL skeleton with path, query, headers and body redacted.
 
+Ctrl+Shift+E opens Manage environments. Use Alt+N to add an environment,
+Alt+V for a variable, Alt+A to set the active target, then Ctrl+S to save.
+Inspecting a row leaves the active target unchanged. Use `{{name}}` in a
+request to substitute a variable. Text values are stored in SQLite. Choose
+Secret before entering credentials. Secret values require a working OS
+credential store (Secret Service on Linux). There is no plaintext fallback.
+Duplicating an environment leaves secret values and session cookies behind.
+
 Inspect a response with Alt+B (body), Alt+H (headers), or Alt+C (received
 cookies). Alt+P switches pretty/raw JSON, Alt+F opens Find, Alt+W wraps lines,
 and Alt+X expands the pane. Ctrl+Shift+C copies the original text body or

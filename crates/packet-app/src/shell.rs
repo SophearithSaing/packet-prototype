@@ -1,4 +1,5 @@
 mod create;
+mod environments;
 mod explorer;
 mod persistence;
 
@@ -28,6 +29,7 @@ actions!(
     packet,
     [
         NewRequest,
+        ManageEnvironments,
         NewCollection,
         NewFolder,
         ToggleExplorer,
@@ -42,6 +44,24 @@ actions!(
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-shift-e"
+            } else {
+                "ctrl-shift-e"
+            },
+            ManageEnvironments,
+            Some("Packet"),
+        ),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-e"
+            } else {
+                "ctrl-e"
+            },
+            ManageEnvironments,
+            Some("Packet"),
+        ),
         KeyBinding::new("f6", NextGroup, Some("Packet")),
         KeyBinding::new("shift-f6", PreviousGroup, Some("Packet")),
         KeyBinding::new(
@@ -431,6 +451,9 @@ impl Render for Shell {
                 .flex()
                 .flex_col()
                 .key_context("Packet")
+                .on_action(cx.listener(|shell, _: &ManageEnvironments, window, cx| {
+                    shell.environments(None, window, cx)
+                }))
                 .on_action(cx.listener(|shell, _: &NextGroup, window, cx| {
                     shell.cycle_focus(false, window, cx)
                 }))
@@ -497,16 +520,11 @@ impl Render for Shell {
                                 )
                             },
                         )
-                        .child(
-                            div()
-                                .ml_auto()
-                                .text_size(px(13.))
-                                .text_color(rgb(MUTED))
-                                .child(if self.demo {
-                                    "Offline example"
-                                } else {
-                                    "HTTP / HTTPS"
-                                }),
+                        .child(div().flex_1())
+                        .when(self.demo, |row| row.child("Offline example"))
+                        .when(
+                            !self.demo && matches!(self.phase, Phase::Ready | Phase::Saving),
+                            |row| row.child(self.environment_menu(cx)),
                         )
                         .when(!self.demo && !self.drafts.is_empty(), |row| {
                             row.child(
