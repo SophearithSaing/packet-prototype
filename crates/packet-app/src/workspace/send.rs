@@ -1,5 +1,5 @@
 use gpui::{Context, Focusable, Window};
-use packet_services::{LocalClient, LocalPost, Reply};
+use packet_services::{LocalClient, LocalRequest, Reply};
 
 use super::Workspace;
 use crate::payload::Pending;
@@ -16,7 +16,7 @@ impl Workspace {
         }
         let address = self.url.read(cx).value();
         let body = case.body.read(cx).value().to_string();
-        let request = match LocalPost::new(&address, body) {
+        let request = match LocalRequest::new(&address, self.method, case.format, body) {
             Ok(post) => post,
             Err(message) => {
                 case.notice = Some(message);

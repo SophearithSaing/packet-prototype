@@ -14,6 +14,12 @@ use gpui_component::{
 };
 
 use crate::{demo, payload::Payload, theme::*};
+use gpui_component::{
+    Sizable,
+    button::{Button, ButtonVariants},
+    menu::{DropdownMenu, PopupMenuItem},
+};
+use packet_core::{Case, Format, Id, Method};
 use packet_services::LocalClient;
 
 actions!(
@@ -70,6 +76,8 @@ pub fn bind_keys(cx: &mut App) {
 pub type SharedClient = Rc<OnceCell<Result<LocalClient, &'static str>>>;
 
 pub struct Workspace {
+    pub method: Method,
+    pub revision: u64,
     url: Entity<InputState>,
     _url_changes: Subscription,
     pub(super) payloads: Vec<Payload>,
@@ -98,7 +106,7 @@ impl Workspace {
                 for payload in &mut workspace.payloads {
                     payload.changed();
                 }
-                cx.notify();
+                workspace.edited(cx);
             }
         });
         let payloads = if demo {
@@ -108,6 +116,8 @@ impl Workspace {
         };
         url.focus_handle(cx).focus(window, cx);
         Self {
+            method: Method::Post,
+            revision: 0,
             url,
             _url_changes: changes,
             payloads,
@@ -118,6 +128,43 @@ impl Workspace {
             client,
             next_run: 0,
         }
+    }
+
+    pub(super) fn edited(&mut self, cx: &mut Context<Self>) {
+        self.revision += 1;
+        cx.notify();
+    }
+
+    fn method_menu(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let view = cx.weak_entity();
+        let current = self.method;
+        Button::new("method")
+            .ghost()
+            .small()
+            .label(current.label())
+            .text_color(rgb(method_color(current)))
+            .dropdown_caret(true)
+            .dropdown_menu(move |mut menu, _, _| {
+                for method in Method::ALL {
+                    let view = view.clone();
+                    menu = menu.item(
+                        PopupMenuItem::new(method.label())
+                            .checked(method == current)
+                            .on_click(move |_, _, cx| {
+                                let _ = view.update(cx, |workspace, cx| {
+                                    if workspace.method != method {
+                                        workspace.method = method;
+                                        for payload in &mut workspace.payloads {
+                                            payload.changed();
+                                        }
+                                        workspace.edited(cx);
+                                    }
+                                });
+                            }),
+                    );
+                }
+                menu
+            })
     }
 
     pub fn focus_url(&self, window: &mut Window, cx: &mut App) {
@@ -152,13 +199,30 @@ impl Workspace {
             }
             number += 1;
         };
-        self.payloads.push(Payload::new(name, text, window, cx));
+        let format = if duplicate {
+            self.payloads[self.active].format
+        } else {
+            Format::Json
+        };
+        self.payloads.push(Payload::restore(
+            Case {
+                id: Id::new_v4(),
+                name,
+                body: text,
+                format,
+            },
+            window,
+            cx,
+        ));
+        self.edited(cx);
         self.select(next, window, cx);
     }
 
     fn body_pane(&self, cx: &Context<Self>) -> Div {
         let case = &self.payloads[self.active];
-        let status = if let Some(error) = &case.error {
+        let status = if case.format == Format::Text {
+            div().child("Plain text")
+        } else if let Some(error) = &case.error {
             div().text_color(rgb(ERROR)).child(error.clone())
         } else if case.body.read(cx).text().len() == 0 {
             div().child("Empty body")
@@ -176,23 +240,26 @@ impl Workspace {
             .child(bar(48.).child(heading("Body")))
             .child(self.payload_tabs(cx))
             .child(code(&case.body, "Request body", false))
-            .child(
-                metadata().child(status).child(
-                    button("format")
-                        .child(icon('\u{ead3}'))
-                        .child("Format")
-                        .on_click(cx.listener(|view, _, window, cx| {
-                            view.payloads[view.active].body.update(cx, |body, cx| {
-                                if let Ok(json) =
-                                    serde_json::from_str::<serde_json::Value>(&body.value())
-                                {
-                                    body.replace_all(format!("{json:#}"), window, cx);
-                                }
-                                body.focus(window, cx);
-                            })
-                        })),
-                ),
-            )
+            .child(metadata().child(status).when(
+                case.format == Format::Json && case.error.is_none(),
+                |row| {
+                    row.child(
+                        button("format")
+                            .child(icon('\u{ead3}'))
+                            .child("Format")
+                            .on_click(cx.listener(|view, _, window, cx| {
+                                view.payloads[view.active].body.update(cx, |body, cx| {
+                                    if let Ok(json) =
+                                        serde_json::from_str::<serde_json::Value>(&body.value())
+                                    {
+                                        body.replace_all(format!("{json:#}"), window, cx);
+                                    }
+                                    body.focus(window, cx);
+                                })
+                            })),
+                    )
+                },
+            ))
     }
 
     fn response_pane(&self, cx: &Context<Self>) -> Div {
@@ -266,6 +333,15 @@ impl Workspace {
                         })),
                 ),
             )
+    }
+}
+
+pub(crate) fn method_color(method: Method) -> u32 {
+    match method {
+        Method::Get => SUCCESS,
+        Method::Delete => ERROR,
+        Method::Patch | Method::Put => 0x2b5476,
+        _ => 0x904b0c,
     }
 }
 
@@ -397,12 +473,7 @@ impl Render for Workspace {
                             .rounded(px(6.))
                             .border_color(rgb(0xc6cecb))
                             .font_family(MONO)
-                            .child(
-                                div()
-                                    .text_color(rgb(0x904b0c))
-                                    .font_weight(FontWeight::BOLD)
-                                    .child("POST"),
-                            )
+                            .child(self.method_menu(cx))
                             .child(div().h(px(22.)).w(px(1.)).bg(rgb(BORDER)))
                             .child(
                                 Input::new(&self.url)

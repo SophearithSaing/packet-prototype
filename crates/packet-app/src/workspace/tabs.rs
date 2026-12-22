@@ -1,5 +1,11 @@
 use gpui::{Context, Div, Entity, FontWeight, Window, div, prelude::*, px, rgb};
 use gpui_component::input::{Enter, Escape, Input, InputState};
+use gpui_component::{
+    Sizable,
+    button::{Button, ButtonVariants},
+    menu::{DropdownMenu, PopupMenuItem},
+};
+use packet_core::Format;
 
 use super::{Workspace, bar, button};
 use crate::theme::*;
@@ -45,7 +51,82 @@ impl Workspace {
             return;
         }
         self.payloads[self.active].name = name.to_owned().into();
+        self.edited(cx);
         self.select(self.active, window, cx);
+    }
+
+    pub(super) fn move_case(&mut self, step: isize, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(index) = self
+            .active
+            .checked_add_signed(step)
+            .filter(|&i| i < self.payloads.len())
+        {
+            self.payloads.swap(self.active, index);
+            self.edited(cx);
+            self.select(index, window, cx);
+        }
+    }
+
+    pub(super) fn delete_case(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.payloads.len() <= 1 {
+            return;
+        }
+        let case = &self.payloads[self.active];
+        let id = case.id;
+        let answer = window.prompt(
+            gpui::PromptLevel::Warning,
+            &format!("Delete “{}”?", case.name),
+            Some("The payload, its edits and its response will be removed."),
+            &["Cancel", "Delete"],
+            cx,
+        );
+        cx.spawn_in(window, async move |view, cx| {
+            if answer.await == Ok(1) {
+                let _ = view.update_in(cx, |view, window, cx| {
+                    if view.payloads.len() > 1 && view.payloads[view.active].id == id {
+                        view.payloads.remove(view.active);
+                        view.edited(cx);
+                        view.select(view.active.min(view.payloads.len() - 1), window, cx);
+                    }
+                });
+            }
+        })
+        .detach();
+    }
+
+    fn menu(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let view = cx.weak_entity();
+        let index = self.active;
+        let count = self.payloads.len();
+        Button::new("case-menu")
+            .ghost()
+            .small()
+            .label("•••")
+            .tooltip("Payload actions")
+            .dropdown_menu(move |mut menu, _, _| {
+                for (label, enabled) in [
+                    ("Duplicate", true),
+                    ("Rename", true),
+                    ("Move left", index > 0),
+                    ("Move right", index + 1 < count),
+                    ("Delete", count > 1),
+                ] {
+                    let view = view.clone();
+                    menu = menu.item(PopupMenuItem::new(label).disabled(!enabled).on_click(
+                        move |_, window, cx| {
+                            let _ = view.update(cx, |view, cx| match label {
+                                "Duplicate" => view.add(true, window, cx),
+                                "Rename" => view.begin_rename(window, cx),
+                                "Move left" => view.move_case(-1, window, cx),
+                                "Move right" => view.move_case(1, window, cx),
+                                "Delete" => view.delete_case(window, cx),
+                                _ => unreachable!(),
+                            });
+                        },
+                    ));
+                }
+                menu
+            })
     }
 
     pub(super) fn payload_tabs(&self, cx: &Context<Self>) -> Div {
@@ -98,6 +179,8 @@ impl Workspace {
                     })
                     .on_click(cx.listener(move |view, _, window, cx| view.select(i, window, cx)))
             }));
+        let view = cx.weak_entity();
+        let json = self.payloads[self.active].format == Format::Json;
         row.child(tabs)
             .child(
                 button("add")
@@ -106,11 +189,34 @@ impl Workspace {
                     .on_click(cx.listener(|view, _, window, cx| view.add(false, window, cx))),
             )
             .child(
-                button("rename")
-                    .aria_label("Rename payload")
-                    .child(icon('\u{f097}'))
-                    .on_click(cx.listener(|view, _, window, cx| view.begin_rename(window, cx))),
+                div().ml_auto().child(
+                    Button::new("format-menu")
+                        .ghost()
+                        .small()
+                        .label(if json { "JSON" } else { "Text" })
+                        .dropdown_caret(true)
+                        .dropdown_menu(move |mut menu, _, _| {
+                            for (label, format) in [("JSON", Format::Json), ("Text", Format::Text)]
+                            {
+                                let view = view.clone();
+                                menu = menu.item(
+                                    PopupMenuItem::new(label)
+                                        .checked(json == (format == Format::Json))
+                                        .on_click(move |_, _, cx| {
+                                            let _ = view.update(cx, |view, cx| {
+                                                if view.payloads[view.active].format != format {
+                                                    view.payloads[view.active]
+                                                        .set_format(format, cx);
+                                                    view.edited(cx);
+                                                }
+                                            });
+                                        }),
+                                );
+                            }
+                            menu
+                        }),
+                ),
             )
-            .child(div().ml_auto().child("JSON"))
+            .child(self.menu(cx))
     }
 }

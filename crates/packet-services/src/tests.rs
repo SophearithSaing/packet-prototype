@@ -14,7 +14,7 @@ fn restrict_destinations_before_dispatch() {
         "http://127.0.0.1",
         "http://[::1]:8080",
     ] {
-        assert!(LocalPost::new(address, String::new()).is_ok());
+        assert!(LocalRequest::new(address, Method::Get, Format::Json, String::new()).is_ok());
     }
     for address in [
         "",
@@ -26,7 +26,7 @@ fn restrict_destinations_before_dispatch() {
         "file:///etc/hosts",
         "http://[::]",
     ] {
-        assert!(LocalPost::new(address, String::new()).is_err());
+        assert!(LocalRequest::new(address, Method::Post, Format::Json, String::new()).is_err());
     }
 }
 
@@ -67,7 +67,9 @@ fn exchange(
         stream.write_all(&data).unwrap();
     });
     let client = LocalClient::new().unwrap();
-    let result = block_on(client.send(LocalPost::new(&url, body.into()).unwrap()));
+    let result = block_on(
+        client.send(LocalRequest::new(&url, Method::Post, Format::Json, body.into()).unwrap()),
+    );
     server.join().unwrap();
     result
 }

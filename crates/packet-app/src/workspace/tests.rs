@@ -76,6 +76,35 @@ fn rename_rejects_duplicates_and_keeps_the_same_case(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn text_format_follows_a_case_and_its_duplicate(cx: &mut TestAppContext) {
+    let (workspace, cx) = open_editor(cx, false);
+    cx.simulate_keystrokes("alt-1");
+    cx.simulate_input("invalid");
+    cx.update(|window, cx| {
+        workspace.update(cx, |view, cx| {
+            assert!(view.payloads[0].error.is_some());
+            view.payloads[0].set_format(Format::Text, cx);
+            view.add(true, window, cx);
+            let copy = view.payloads[1].id;
+            view.move_case(-1, window, cx);
+            assert_eq!(view.payloads[0].id, copy);
+            assert_eq!(view.payloads[0].format, Format::Text);
+            assert!(view.payloads[0].error.is_none());
+            view.delete_case(window, cx);
+        })
+    });
+    cx.simulate_prompt_answer("Delete");
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        workspace.update(cx, |view, cx| {
+            view.delete_case(window, cx);
+            assert_eq!(view.payloads.len(), 1);
+            assert_eq!(view.payloads[0].name.as_ref(), "Standard");
+        })
+    });
+}
+
+#[gpui::test]
 fn offline_example_never_dispatches(cx: &mut TestAppContext) {
     let (workspace, cx) = setup(cx);
     cx.simulate_keystrokes(SEND);

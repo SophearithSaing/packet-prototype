@@ -5,6 +5,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use packet_core::{Format, Method};
 use reqwest::{Client, header::CONTENT_TYPE, redirect, retry};
 use tokio::runtime::{Builder, Runtime};
 use tokio_util::task::AbortOnDropHandle;
@@ -17,9 +18,11 @@ pub struct LocalClient {
     http: Client,
 }
 
-pub struct LocalPost {
+pub struct LocalRequest {
     url: Url,
     body: String,
+    method: Method,
+    format: Format,
 }
 
 #[derive(Debug)]
@@ -31,8 +34,13 @@ pub struct Reply {
     pub text: String,
 }
 
-impl LocalPost {
-    pub fn new(address: &str, body: String) -> Result<Self, &'static str> {
+impl LocalRequest {
+    pub fn new(
+        address: &str,
+        method: Method,
+        format: Format,
+        body: String,
+    ) -> Result<Self, &'static str> {
         let url = Url::parse(address.trim()).map_err(|_| "Enter a complete local HTTP URL.")?;
         let local = match url.host() {
             Some(Host::Ipv4(ip)) => ip.is_loopback(),
@@ -46,7 +54,12 @@ impl LocalPost {
         if !url.username().is_empty() || url.password().is_some() {
             return Err("Remove credentials from the URL.");
         }
-        Ok(Self { url, body })
+        Ok(Self {
+            url,
+            body,
+            method,
+            format,
+        })
     }
 }
 
@@ -71,10 +84,10 @@ impl LocalClient {
     /// Dropping the returned future cancels the worker, including a pending body read.
     pub fn send(
         &self,
-        post: LocalPost,
+        request: LocalRequest,
     ) -> impl Future<Output = Result<Reply, &'static str>> + use<> {
         let http = self.http.clone();
-        let task = AbortOnDropHandle::new(self.runtime.spawn(execute(http, post)));
+        let task = AbortOnDropHandle::new(self.runtime.spawn(execute(http, request)));
         async move { task.await.map_err(|_| "HTTP worker stopped.")? }
     }
 }
@@ -90,15 +103,21 @@ fn describe(error: reqwest::Error) -> &'static str {
     }
 }
 
-async fn execute(http: Client, post: LocalPost) -> Result<Reply, &'static str> {
+async fn execute(http: Client, request: LocalRequest) -> Result<Reply, &'static str> {
     let started = Instant::now();
-    let mut response = http
-        .post(post.url)
-        .header(CONTENT_TYPE, "application/json")
-        .body(post.body)
-        .send()
-        .await
-        .map_err(describe)?;
+    let method =
+        reqwest::Method::from_bytes(request.method.label().as_bytes()).expect("built-in method");
+    let mut builder = http.request(method, request.url);
+    if !request.body.is_empty() {
+        let content_type = match request.format {
+            Format::Json => "application/json",
+            Format::Text => "text/plain; charset=utf-8",
+        };
+        builder = builder
+            .header(CONTENT_TYPE, content_type)
+            .body(request.body);
+    }
+    let mut response = builder.send().await.map_err(describe)?;
     let status = response.status().to_string();
     let media_type = response
         .headers()

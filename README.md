@@ -17,15 +17,15 @@ cargo run --locked
 ```
 
 Press Ctrl+N to create a named request. Use Ctrl+Tab to switch open requests.
-Enter a local HTTP URL, edit a JSON body and press Ctrl+Enter (Command+Enter
-on macOS) to POST the active payload. The prototype allows loopback addresses
+Choose a method, enter a local HTTP URL, edit a JSON or text body and press
+Ctrl+Enter (Command+Enter on macOS) to send the active payload. The prototype allows loopback addresses
 only and skips proxies, retries and redirects. The timeout is 30 seconds and
 the response preview limit is 2 MiB. Cancelling cannot undo a server change.
 
 Use `cargo run --locked -- --demo` to open the offline order example. Switch
 payloads with Alt+1–9 (Option on macOS), add with `+`, or duplicate with Ctrl+D
 (Command+D on macOS) while editing a body. Rename the active payload with
-F2 or the pencil button. Enter saves a name and Escape cancels the edit.
+F2 or the payload menu. Enter saves a name and Escape cancels the edit.
 Changes are in memory only.
 
 ## Check a change

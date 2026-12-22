@@ -9,7 +9,7 @@ use gpui_component::{
 
 use crate::{
     theme::*,
-    workspace::{SharedClient, Workspace, bar, button, button_base},
+    workspace::{SharedClient, Workspace, bar, button, button_base, method_color},
 };
 
 actions!(packet, [NewRequest, NextRequest]);
@@ -30,6 +30,7 @@ pub fn bind_keys(cx: &mut App) {
 }
 
 struct Draft {
+    _changes: gpui::Subscription,
     name: SharedString,
     editor: Entity<Workspace>,
 }
@@ -63,7 +64,12 @@ impl Shell {
 
     fn create(&mut self, name: SharedString, window: &mut Window, cx: &mut Context<Self>) {
         let editor = cx.new(|cx| Workspace::new(self.demo, self.client.clone(), window, cx));
-        self.drafts.push(Draft { name, editor });
+        let changes = cx.observe(&editor, |_, _, cx| cx.notify());
+        self.drafts.push(Draft {
+            name,
+            editor,
+            _changes: changes,
+        });
         self.select(self.drafts.len() - 1, window, cx);
     }
 
@@ -139,6 +145,7 @@ impl Shell {
             .overflow_x_scroll()
             .track_scroll(&self.tabs)
             .children(self.drafts.iter().enumerate().map(|(index, draft)| {
+                let method = draft.editor.read(cx).method;
                 button(("request", index))
                     .h_full()
                     .rounded_none()
@@ -151,9 +158,9 @@ impl Shell {
                     .child(
                         div()
                             .font_family(MONO)
-                            .text_color(rgb(0x904b0c))
+                            .text_color(rgb(method_color(method)))
                             .text_size(px(12.))
-                            .child("POST"),
+                            .child(method.label()),
                     )
                     .child(div().max_w(px(240.)).truncate().child(draft.name.clone()))
                     .on_click(

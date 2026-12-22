@@ -9,6 +9,7 @@ name = "packet"
 path = "src/main.rs"
 
 [dependencies]
+packet-core = { path = "../packet-core" }
 packet-services = { path = "../packet-services" }
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }
