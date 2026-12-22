@@ -1,10 +1,10 @@
 # 01 — First demo
 
-Status: In progress
+Status: Completed
 
 **Problem:** Switching payloads could lose edits or show the wrong response.
 
-**Decision:** Keep edits and cursor position per payload, and save its last response separately for each environment.
+**Decision:** Keep edits, cursor position and the latest local response together for each open payload.
 
 **Problem:** The first demo needs real HTTP without sending test data to a remote server.
 

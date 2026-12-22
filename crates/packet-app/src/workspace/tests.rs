@@ -262,6 +262,24 @@ fn edits_selection_and_undo_belong_to_one_payload(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn navigate_payload_strip_without_editing(cx: &mut TestAppContext) {
+    let (workspace, cx) = setup(cx);
+    cx.simulate_keystrokes("alt-1 escape end left");
+    cx.update(|window, cx| {
+        let view = workspace.read(cx);
+        assert_eq!(view.active, 1);
+        assert!(view.tab_focus.is_focused(window));
+    });
+    cx.simulate_keystrokes("home enter");
+    cx.update(|window, cx| {
+        let view = workspace.read(cx);
+        assert_eq!(view.active, 0);
+        assert!(view.payloads[0].body.focus_handle(cx).is_focused(window));
+        assert_eq!(view.revision, 0);
+    });
+}
+
+#[gpui::test]
 fn inspect_and_copy_original_without_sending_or_editing(cx: &mut TestAppContext) {
     let (workspace, cx) = setup(cx);
     let raw = "{\"total\":12}\r\n";

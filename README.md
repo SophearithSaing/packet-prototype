@@ -26,6 +26,8 @@ Ctrl+N defaults to the selected location. Requests created in a collection
 or folder are saved immediately; choose **Local draft** to keep edits in memory.
 Ctrl+B toggles the explorer. Use the arrow keys, Enter, `/` to filter,
 F2 to rename and Delete to remove a selection after confirmation.
+F6 and Shift+F6 move between groups. Escape in a request body focuses its
+payload tabs. Use Left/Right or Home/End in a tab strip and Enter to edit.
 
 The workspace is stored in `workspace.sqlite3` under the local application
 data directory (`~/.local/share/packet` on Linux by default). Set `PACKET_DATA_DIR`

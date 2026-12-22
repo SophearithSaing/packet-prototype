@@ -31,6 +31,8 @@ actions!(
         NewCollection,
         NewFolder,
         ToggleExplorer,
+        NextGroup,
+        PreviousGroup,
         NextRequest,
         SaveRequest,
         CloseRequest,
@@ -40,6 +42,8 @@ actions!(
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
+        KeyBinding::new("f6", NextGroup, Some("Packet")),
+        KeyBinding::new("shift-f6", PreviousGroup, Some("Packet")),
         KeyBinding::new(
             if cfg!(target_os = "macos") {
                 "cmd-n"
@@ -140,6 +144,7 @@ pub struct Shell {
     drafts: Vec<Draft>,
     active: usize,
     tabs: ScrollHandle,
+    tab_focus: FocusHandle,
     welcome: FocusHandle,
     client: SharedClient,
     demo: bool,
@@ -175,6 +180,7 @@ impl Shell {
             drafts: Vec::new(),
             active: 0,
             tabs: ScrollHandle::new(),
+            tab_focus: cx.focus_handle(),
             welcome: cx.focus_handle(),
             client: SharedClient::default(),
             demo,
@@ -210,12 +216,39 @@ impl Shell {
     }
 
     fn select(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if window.viewport_size().width < px(1180.) {
+            self.explorer.visible = false;
+        }
         self.active = index;
         self.explorer.selected = Some(self.drafts[index].id);
         self.tabs.scroll_to_item(index);
         self.drafts[index]
             .editor
             .update(cx, |editor, cx| editor.focus_url(window, cx));
+        cx.notify();
+    }
+
+    fn cycle_focus(&self, reverse: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if !matches!(self.phase, Phase::Ready | Phase::Saving) {
+            return;
+        }
+        let mut groups = Vec::new();
+        if self.explorer.visible {
+            groups.push(self.explorer.focus.clone());
+        }
+        if let Some(draft) = self.drafts.get(self.active) {
+            groups.push(self.tab_focus.clone());
+            groups.extend(draft.editor.read(cx).focus_groups(cx));
+        } else {
+            groups.push(self.welcome.clone());
+        }
+        if reverse {
+            groups.reverse();
+        }
+        let current = groups
+            .iter()
+            .position(|focus| focus.contains_focused(window, cx));
+        groups[current.map_or(0, |i| (i + 1) % groups.len())].focus(window, cx);
         cx.notify();
     }
 
@@ -303,6 +336,23 @@ impl Shell {
     fn request_tabs(&self, cx: &Context<Self>) -> Div {
         let tabs = div()
             .id("request-tabs")
+            .track_focus(&self.tab_focus)
+            .focus_visible(|style| style.border_b_2().border_color(rgb(FOCUS)))
+            .on_key_down(
+                cx.listener(|shell, event: &gpui::KeyDownEvent, window, cx| {
+                    if let Some(index) =
+                        crate::workspace::tab_index(event, shell.active, shell.drafts.len())
+                    {
+                        shell.select(index, window, cx);
+                        shell.tab_focus.focus(window, cx);
+                    } else if event.keystroke.key == "enter" {
+                        shell.select(shell.active, window, cx);
+                    } else {
+                        return;
+                    }
+                    cx.stop_propagation();
+                }),
+            )
             .flex()
             .h_full()
             .min_w_0()
@@ -363,103 +413,115 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let compact = window.viewport_size().width < px(1180.);
+        if compact && !self.explorer.compact && self.explorer.visible {
+            self.toggle_explorer(window, cx);
+        }
+        self.explorer.compact = compact;
         let client_title = cfg!(target_os = "linux")
             && matches!(window.window_decorations(), Decorations::Client { .. });
-        let page = div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .key_context("Packet")
-            .on_action(cx.listener(|shell, _: &NewCollection, window, cx| {
-                shell.form(Item::Collection, None, window, cx)
-            }))
-            .on_action(cx.listener(|shell, _: &NewFolder, window, cx| {
-                shell.form(Item::Folder, None, window, cx)
-            }))
-            .on_action(cx.listener(|shell, _: &ToggleExplorer, window, cx| {
-                shell.toggle_explorer(window, cx)
-            }))
-            .on_action(
-                cx.listener(|shell, _: &SaveRequest, window, cx| shell.save_active(window, cx)),
-            )
-            .on_action(cx.listener(|shell, _: &CloseRequest, window, cx| {
-                if let Some(draft) = shell.drafts.get(shell.active) {
-                    shell.close(Close::Tab(draft.id), window, cx);
-                }
-            }))
-            .on_action(cx.listener(|shell, _: &OpenRecent, window, cx| {
-                if let Some(&id) = shell
-                    .library
-                    .recent
-                    .iter()
-                    .find(|&&id| !shell.drafts.iter().any(|d| d.id == id))
-                {
-                    shell.reopen(id, window, cx);
-                }
-            }))
-            .on_action(
-                cx.listener(|shell, _: &NewRequest, window, cx| shell.new_request(window, cx)),
-            )
-            .on_action(cx.listener(|shell, _: &NextRequest, window, cx| {
-                if shell.drafts.len() > 1 {
-                    shell.select((shell.active + 1) % shell.drafts.len(), window, cx);
-                }
-            }))
-            .bg(rgb(PAPER))
-            .font_family(INTER)
-            .text_size(px(14.))
-            .text_color(rgb(INK))
-            .when(client_title, |page| {
-                page.child(TitleBar::new().on_close_window(
-                    cx.listener(|shell, _, window, cx| shell.close_window(window, cx)),
-                ))
-            })
-            .child(
-                bar(56.)
-                    .child(signature())
-                    .when(
-                        !self.demo && matches!(self.phase, Phase::Ready | Phase::Saving),
-                        |row| {
+        let page =
+            div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .key_context("Packet")
+                .on_action(cx.listener(|shell, _: &NextGroup, window, cx| {
+                    shell.cycle_focus(false, window, cx)
+                }))
+                .on_action(cx.listener(|shell, _: &PreviousGroup, window, cx| {
+                    shell.cycle_focus(true, window, cx)
+                }))
+                .on_action(cx.listener(|shell, _: &NewCollection, window, cx| {
+                    shell.form(Item::Collection, None, window, cx)
+                }))
+                .on_action(cx.listener(|shell, _: &NewFolder, window, cx| {
+                    shell.form(Item::Folder, None, window, cx)
+                }))
+                .on_action(cx.listener(|shell, _: &ToggleExplorer, window, cx| {
+                    shell.toggle_explorer(window, cx)
+                }))
+                .on_action(
+                    cx.listener(|shell, _: &SaveRequest, window, cx| shell.save_active(window, cx)),
+                )
+                .on_action(cx.listener(|shell, _: &CloseRequest, window, cx| {
+                    if let Some(draft) = shell.drafts.get(shell.active) {
+                        shell.close(Close::Tab(draft.id), window, cx);
+                    }
+                }))
+                .on_action(cx.listener(|shell, _: &OpenRecent, window, cx| {
+                    if let Some(&id) = shell
+                        .library
+                        .recent
+                        .iter()
+                        .find(|&&id| !shell.drafts.iter().any(|d| d.id == id))
+                    {
+                        shell.reopen(id, window, cx);
+                    }
+                }))
+                .on_action(
+                    cx.listener(|shell, _: &NewRequest, window, cx| shell.new_request(window, cx)),
+                )
+                .on_action(cx.listener(|shell, _: &NextRequest, window, cx| {
+                    if shell.drafts.len() > 1 {
+                        shell.select((shell.active + 1) % shell.drafts.len(), window, cx);
+                    }
+                }))
+                .bg(rgb(PAPER))
+                .font_family(INTER)
+                .text_size(px(14.))
+                .text_color(rgb(INK))
+                .when(client_title, |page| {
+                    page.child(TitleBar::new().on_close_window(
+                        cx.listener(|shell, _, window, cx| shell.close_window(window, cx)),
+                    ))
+                })
+                .child(
+                    bar(56.)
+                        .child(signature())
+                        .when(
+                            !self.demo && matches!(self.phase, Phase::Ready | Phase::Saving),
+                            |row| {
+                                row.child(
+                                    button("toggle-explorer")
+                                        .aria_label("Toggle collections")
+                                        .child(icon('\u{e9e2}'))
+                                        .on_click(cx.listener(|shell, _, window, cx| {
+                                            shell.toggle_explorer(window, cx)
+                                        })),
+                                )
+                            },
+                        )
+                        .child(
+                            div()
+                                .ml_auto()
+                                .text_size(px(13.))
+                                .text_color(rgb(MUTED))
+                                .child(if self.demo {
+                                    "Offline example"
+                                } else {
+                                    "Local HTTP"
+                                }),
+                        )
+                        .when(!self.demo && !self.drafts.is_empty(), |row| {
                             row.child(
-                                button("toggle-explorer")
-                                    .aria_label("Toggle collections")
-                                    .child(icon('\u{e9e2}'))
+                                button("save")
+                                    .child(if self.phase == Phase::Saving {
+                                        "Saving…"
+                                    } else if self.drafts[self.active].dirty(cx) {
+                                        "Save"
+                                    } else {
+                                        "Saved"
+                                    })
                                     .on_click(cx.listener(|shell, _, window, cx| {
-                                        shell.toggle_explorer(window, cx)
+                                        shell.save_active(window, cx)
                                     })),
                             )
-                        },
-                    )
-                    .child(
-                        div()
-                            .ml_auto()
-                            .text_size(px(13.))
-                            .text_color(rgb(MUTED))
-                            .child(if self.demo {
-                                "Offline example"
-                            } else {
-                                "Local HTTP"
-                            }),
-                    )
-                    .when(!self.demo && !self.drafts.is_empty(), |row| {
-                        row.child(
-                            button("save")
-                                .child(if self.phase == Phase::Saving {
-                                    "Saving…"
-                                } else if self.drafts[self.active].dirty(cx) {
-                                    "Save"
-                                } else {
-                                    "Saved"
-                                })
-                                .on_click(cx.listener(|shell, _, window, cx| {
-                                    shell.save_active(window, cx)
-                                })),
-                        )
-                    }),
-            )
-            .when_some(self.error, |page, error| {
-                page.child(bar(40.).text_color(rgb(ERROR)).child(error))
-            });
+                        }),
+                )
+                .when_some(self.error, |page, error| {
+                    page.child(bar(40.).text_color(rgb(ERROR)).child(error))
+                });
         match self.phase {
             Phase::Loading => return page.child(bar(60.).child("Opening workspace…")),
             Phase::Failed(message) => {
@@ -575,5 +637,31 @@ mod tests {
         }
         cx.simulate_keystrokes("ctrl-tab");
         cx.update(|_, cx| assert_eq!(shell.read(cx).active, 0));
+        cx.simulate_keystrokes("shift-f6 right");
+        cx.update(|window, cx| {
+            assert!(shell.read(cx).tab_focus.is_focused(window));
+            assert_eq!(shell.read(cx).active, 1);
+        });
+        cx.simulate_keystrokes("enter f6");
+        cx.simulate_input("42");
+        cx.update(|_, cx| {
+            let request = shell.read(cx).drafts[1].editor.read(cx).snapshot(cx);
+            assert_eq!(request.cases[0].body, "42");
+        });
+        for width in [1440., 1180., 1179., 940., 939., 640.] {
+            cx.simulate_resize(gpui::size(px(width), px(800.)));
+            cx.run_until_parked();
+            if width == 1440. {
+                cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+                    "cmd-b"
+                } else {
+                    "ctrl-b"
+                });
+            }
+            cx.update(|_, cx| {
+                assert_eq!(shell.read(cx).explorer.visible, width >= 1180.);
+                assert!(shell.read(cx).client.get().is_none());
+            });
+        }
     }
 }

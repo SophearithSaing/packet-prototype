@@ -30,11 +30,12 @@ impl Shell {
                 self.phase = Phase::Ready;
                 self.store = Some(store);
                 self.library = library;
-                self.explorer.visible = self
-                    .library
-                    .entries
-                    .iter()
-                    .any(|e| e.kind == Kind::Collection);
+                self.explorer.visible = window.viewport_size().width >= px(1180.)
+                    && self
+                        .library
+                        .entries
+                        .iter()
+                        .any(|e| e.kind == Kind::Collection);
                 for id in self.library.tabs.clone() {
                     self.reopen(id, window, cx);
                 }

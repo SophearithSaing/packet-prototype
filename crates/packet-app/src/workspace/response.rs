@@ -256,27 +256,31 @@ impl Workspace {
             } else {
                 case.notice.unwrap_or("No response yet")
             };
-            return pane().child(header).child(
-                div()
-                    .flex_1()
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .justify_center()
-                    .gap(px(8.))
-                    .px(px(20.))
-                    .text_color(rgb(if case.notice.is_some() { ERROR } else { MUTED }))
-                    .child(message)
-                    .when(case.pending.is_none() && !self.demo, |area| {
-                        area.child(div().text_size(px(12.)).text_color(rgb(MUTED)).child(
-                            if cfg!(target_os = "macos") {
-                                "⌘ Enter to send"
-                            } else {
-                                "Ctrl Enter to send"
-                            },
-                        ))
-                    }),
-            );
+            return pane()
+                .track_focus(&self.response_focus)
+                .focus_visible(|style| style.border_1().border_color(rgb(FOCUS)))
+                .child(header)
+                .child(
+                    div()
+                        .flex_1()
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .justify_center()
+                        .gap(px(8.))
+                        .px(px(20.))
+                        .text_color(rgb(if case.notice.is_some() { ERROR } else { MUTED }))
+                        .child(message)
+                        .when(case.pending.is_none() && !self.demo, |area| {
+                            area.child(div().text_size(px(12.)).text_color(rgb(MUTED)).child(
+                                if cfg!(target_os = "macos") {
+                                    "⌘ Enter to send"
+                                } else {
+                                    "Ctrl Enter to send"
+                                },
+                            ))
+                        }),
+                );
         };
         let reply = &response.reply;
         let success = reply.status.starts_with('2');

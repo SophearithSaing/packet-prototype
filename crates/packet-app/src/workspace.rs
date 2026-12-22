@@ -79,6 +79,8 @@ pub fn bind_keys(cx: &mut App) {
 pub type SharedClient = Rc<OnceCell<Result<LocalClient, &'static str>>>;
 
 pub struct Workspace {
+    tab_focus: gpui::FocusHandle,
+    response_focus: gpui::FocusHandle,
     expanded: bool,
     stacked: bool,
     pub method: Method,
@@ -137,6 +139,8 @@ impl Workspace {
         tab_scroll.scroll_to_item(active);
         url.focus_handle(cx).focus(window, cx);
         Self {
+            tab_focus: cx.focus_handle(),
+            response_focus: cx.focus_handle(),
             expanded: false,
             stacked: false,
             method: request.method,
@@ -212,6 +216,23 @@ impl Workspace {
         self.url.focus_handle(cx).focus(window, cx);
     }
 
+    pub fn focus_groups(&self, cx: &App) -> Vec<gpui::FocusHandle> {
+        let mut groups = vec![self.url.focus_handle(cx)];
+        let case = &self.payloads[self.active];
+        if !self.expanded {
+            groups.push(case.body.focus_handle(cx));
+        }
+        if let Some(result) = &case.response
+            && case.pending.is_none()
+            && case.notice.is_none()
+        {
+            groups.push(result.body.focus_handle(cx));
+        } else {
+            groups.push(self.response_focus.clone());
+        }
+        groups
+    }
+
     fn select(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(payload) = self.payloads.get(index) {
             self.expanded = false;
@@ -265,7 +286,19 @@ impl Workspace {
         let status = if case.format == Format::Text {
             div().child("Plain text")
         } else if let Some(error) = &case.error {
-            div().text_color(rgb(ERROR)).child(error.clone())
+            let offset = error.offset;
+            div().child(
+                button("json-error")
+                    .px_0()
+                    .text_color(rgb(ERROR))
+                    .child(error.label.clone())
+                    .on_click(cx.listener(move |view, _, window, cx| {
+                        view.payloads[view.active].body.update(cx, |body, cx| {
+                            body.set_selected_range(offset..offset, cx);
+                            body.focus(window, cx);
+                        })
+                    })),
+            )
         } else if case.body.read(cx).text().len() == 0 {
             div().child("Empty body")
         } else {
@@ -273,6 +306,11 @@ impl Workspace {
         };
         pane()
             .key_context("Body")
+            .on_action(
+                cx.listener(|view, _: &gpui_component::input::Escape, window, cx| {
+                    view.tab_focus.focus(window, cx);
+                }),
+            )
             .on_action(
                 cx.listener(|view, _: &RenamePayload, window, cx| view.begin_rename(window, cx)),
             )
@@ -311,6 +349,16 @@ pub(crate) fn method_color(method: Method) -> u32 {
         Method::Delete => ERROR,
         Method::Patch | Method::Put => 0x2b5476,
         _ => 0x904b0c,
+    }
+}
+
+pub(crate) fn tab_index(event: &gpui::KeyDownEvent, active: usize, count: usize) -> Option<usize> {
+    match event.keystroke.key.as_str() {
+        "home" => Some(0),
+        "end" => Some(count - 1),
+        "left" => Some(active.saturating_sub(1)),
+        "right" => Some((active + 1).min(count - 1)),
+        _ => None,
     }
 }
 
@@ -395,7 +443,7 @@ fn code(state: &Entity<EditorState>, label: &'static str, readonly: bool) -> Div
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let panes = if self.stacked || window.viewport_size().width < px(1180.) {
+        let panes = if self.stacked || window.viewport_size().width < px(940.) {
             v_resizable("stack")
         } else {
             h_resizable("split")
@@ -431,7 +479,7 @@ impl Render for Workspace {
             .text_color(rgb(TEXT))
             .child(
                 bar(82.)
-                    .when(window.viewport_size().width >= px(1180.), |bar| {
+                    .when(window.viewport_size().width >= px(940.), |bar| {
                         bar.child(
                             button("layout")
                                 .child(if self.stacked { "Split" } else { "Stack" })

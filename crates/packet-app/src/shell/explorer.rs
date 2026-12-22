@@ -4,9 +4,10 @@ use std::collections::{HashMap, HashSet};
 
 pub(super) struct Explorer {
     pub(super) visible: bool,
+    pub(super) compact: bool,
     pub(super) selected: Option<Id>,
     collapsed: HashSet<Id>,
-    focus: FocusHandle,
+    pub(super) focus: FocusHandle,
     scroll: ScrollHandle,
     filter: Option<(Entity<InputState>, gpui::Subscription)>,
 }
@@ -15,6 +16,7 @@ impl Explorer {
     pub(super) fn new(cx: &App) -> Self {
         Self {
             visible: false,
+            compact: false,
             selected: None,
             collapsed: HashSet::new(),
             focus: cx.focus_handle(),

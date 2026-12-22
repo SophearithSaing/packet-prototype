@@ -163,6 +163,19 @@ impl Workspace {
         }
         let tabs = div()
             .id("payloads")
+            .track_focus(&self.tab_focus)
+            .focus_visible(|style| style.border_b_2().border_color(rgb(FOCUS)))
+            .on_key_down(cx.listener(|view, event: &gpui::KeyDownEvent, window, cx| {
+                if let Some(index) = super::tab_index(event, view.active, view.payloads.len()) {
+                    view.select(index, window, cx);
+                    view.tab_focus.focus(window, cx);
+                } else if event.keystroke.key == "enter" {
+                    view.select(view.active, window, cx);
+                } else {
+                    return;
+                }
+                cx.stop_propagation();
+            }))
             .flex()
             .items_center()
             .gap(px(3.))

@@ -13,7 +13,7 @@ pub struct Payload {
     pub response: Option<Response>,
     pub pending: Option<Pending>,
     pub notice: Option<&'static str>,
-    pub error: Option<String>,
+    pub error: Option<JsonError>,
     _changes: Subscription,
 }
 
@@ -33,13 +33,34 @@ fn buffer(text: String, window: &mut Window, cx: &mut Context<Workspace>) -> Ent
     })
 }
 
-fn validate(body: &str, format: Format) -> Option<String> {
+pub struct JsonError {
+    pub label: String,
+    pub offset: usize,
+}
+
+fn validate(body: &str, format: Format) -> Option<JsonError> {
     if body.is_empty() || format == Format::Text {
         return None;
     }
     serde_json::from_str::<serde_json::Value>(body)
         .err()
-        .map(|e| format!("Invalid JSON · Ln {}, Col {}", e.line(), e.column()))
+        .map(|e| {
+            let start: usize = body
+                .split_inclusive('\n')
+                .take(e.line().saturating_sub(1))
+                .map(str::len)
+                .sum();
+            let offset = if e.is_eof() {
+                body.len()
+            } else {
+                body.floor_char_boundary(start + e.column().saturating_sub(1))
+            };
+            let column = body[start..offset].chars().count() + 1;
+            JsonError {
+                label: format!("Invalid JSON · Ln {}, Col {column}", e.line()),
+                offset,
+            }
+        })
 }
 
 impl Payload {
