@@ -285,9 +285,16 @@
   font-variant-ligatures: none;
 }
 [data-design-project="packet"] .packet .editor > div {
-  white-space: pre;
+  /* Each fixture row is a code line; ignore HTML formatting whitespace. */
+  white-space: nowrap;
   position: relative;
   padding-left: 64px;
+}
+[data-design-project="packet"]
+  .packet
+  .editor
+  > div:not(:first-child, :last-child) {
+  padding-left: calc(64px + 2ch);
 }
 [data-design-project="packet"] .packet .editor > div::before {
   counter-increment: line;
