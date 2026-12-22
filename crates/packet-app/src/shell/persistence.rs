@@ -1,0 +1,298 @@
+use super::*;
+
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Close {
+    Tab(Id),
+    Window,
+}
+
+impl Shell {
+    pub(super) fn load(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.phase = Phase::Loading;
+        cx.notify();
+        let load = cx.background_spawn(async { Store::load() });
+        cx.spawn_in(window, async move |shell, cx| {
+            let result = load.await;
+            let _ = shell.update_in(cx, |shell, window, cx| shell.loaded(result, window, cx));
+        })
+        .detach();
+    }
+
+    fn loaded(
+        &mut self,
+        result: Result<(Store, Library), &'static str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.welcome.focus(window, cx);
+        match result {
+            Ok((store, library)) => {
+                self.phase = Phase::Ready;
+                self.store = Some(store);
+                self.library = library;
+                for id in self.library.tabs.clone() {
+                    self.reopen(id, window, cx);
+                }
+                if let Some(id) = self.library.active {
+                    self.reopen(id, window, cx);
+                }
+            }
+            Err(error) => self.phase = Phase::Failed(error),
+        }
+        cx.notify();
+    }
+
+    // Only publish a new tree after the transaction commits. Keep a single
+    // writer, moving the connection to the background for each transaction.
+    pub(super) fn write(
+        &mut self,
+        next: Library,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        done: impl FnOnce(&mut Self, Result<(), &'static str>, &mut Window, &mut Context<Self>)
+        + 'static,
+    ) {
+        let Some(mut store) = self.store.take() else {
+            return;
+        };
+        self.phase = Phase::Saving;
+        self.error = None;
+        cx.notify();
+        let save = cx.background_spawn(async move {
+            let result = store.save(&next);
+            (store, next, result)
+        });
+        cx.spawn_in(window, async move |shell, cx| {
+            let (store, next, result) = save.await;
+            let _ = shell.update_in(cx, |shell, window, cx| {
+                shell.store = Some(store);
+                shell.phase = Phase::Ready;
+                if result.is_ok() {
+                    shell.library = next;
+                }
+                done(shell, result, window, cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    pub(super) fn save_active(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.demo && self.phase == Phase::Ready && !self.drafts.is_empty() {
+            self.commit(None, true, window, cx);
+        }
+    }
+
+    pub fn close_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.demo || matches!(self.phase, Phase::Loading | Phase::Failed(_)) {
+            window.remove_window();
+        } else if window.has_active_dialog(cx) {
+            window.close_dialog(cx);
+        } else {
+            self.close(Close::Window, window, cx);
+        }
+    }
+
+    pub(super) fn close(&mut self, target: Close, window: &mut Window, cx: &mut Context<Self>) {
+        if self.demo || self.prompting || self.phase != Phase::Ready {
+            return;
+        }
+        let dirty = self.drafts.iter().any(|draft| {
+            (target == Close::Window || target == Close::Tab(draft.id)) && draft.dirty(cx)
+        });
+        if !dirty {
+            self.commit(Some(target), false, window, cx);
+            return;
+        }
+        let message = match target {
+            Close::Window => "Save all edited requests before closing Packet?".to_owned(),
+            Close::Tab(id) => {
+                let Some(draft) = self.drafts.iter().find(|d| d.id == id) else {
+                    return;
+                };
+                format!("Save changes to “{}”?", draft.name)
+            }
+        };
+        self.prompting = true;
+        let answer = window.prompt(
+            gpui::PromptLevel::Warning,
+            &message,
+            Some("Discard loses unsaved edits. Responses are kept only in open tabs."),
+            &["Cancel", "Discard", "Save"],
+            cx,
+        );
+        cx.spawn_in(window, async move |shell, cx| {
+            let answer = answer.await;
+            let _ = shell.update_in(cx, |shell, window, cx| {
+                shell.prompting = false;
+                if let Ok(choice @ (1 | 2)) = answer {
+                    shell.commit(Some(target), choice == 2, window, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn commit(
+        &mut self,
+        close: Option<Close>,
+        save: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut next = self.library.clone();
+        next.tabs.clear();
+        let mut revisions = Vec::new();
+        let mut saved = Vec::new();
+        let active = self.drafts.get(self.active).map(|d| d.id);
+        for draft in &self.drafts {
+            let editor = draft.editor.read(cx);
+            let id = draft.id;
+            let targeted = match close {
+                Some(Close::Window) => true,
+                Some(Close::Tab(tab)) => tab == id,
+                None => active == Some(id),
+            };
+            if targeted {
+                revisions.push((id, editor.revision));
+                if save {
+                    next.upsert(Entry {
+                        id,
+                        parent: draft.parent,
+                        name: draft.name.to_string(),
+                        kind: Kind::Request(editor.snapshot(cx).into()),
+                    });
+                    next.remember(id);
+                    saved.push((id, editor.revision));
+                }
+            }
+            if next.get(id).is_some() && close != Some(Close::Tab(id)) {
+                next.tabs.push(id);
+            }
+        }
+        next.active = active
+            .filter(|id| next.tabs.contains(id))
+            .or_else(|| next.tabs.last().copied());
+        if let Some(id) = active.filter(|id| next.get(*id).is_some()) {
+            next.remember(id);
+        }
+        if !save && (next == self.library || self.error.is_some()) {
+            self.finish_close(close, window, cx);
+            return;
+        }
+        self.write(next, window, cx, move |shell, result, window, cx| {
+            if let Err(error) = result {
+                shell.error = Some(error);
+                return;
+            }
+            for (id, rev) in saved {
+                if let Some(draft) = shell.drafts.iter_mut().find(|d| d.id == id) {
+                    draft.saved = Some(rev);
+                }
+            }
+            // A save acknowledges the snapshot, never edits made during I/O.
+            if revisions.iter().all(|&(id, rev)| {
+                shell
+                    .drafts
+                    .iter()
+                    .any(|d| d.id == id && d.editor.read(cx).revision == rev)
+            }) {
+                shell.finish_close(close, window, cx);
+            }
+        });
+    }
+
+    fn finish_close(&mut self, close: Option<Close>, window: &mut Window, cx: &mut Context<Self>) {
+        match close {
+            Some(Close::Window) => window.remove_window(),
+            Some(Close::Tab(id)) => {
+                let Some(index) = self.drafts.iter().position(|draft| draft.id == id) else {
+                    return;
+                };
+                self.drafts.remove(index);
+                if self.drafts.is_empty() {
+                    self.active = 0;
+                    self.welcome.focus(window, cx);
+                } else {
+                    let active = self.active - usize::from(index < self.active);
+                    self.select(active.min(self.drafts.len() - 1), window, cx);
+                }
+                cx.notify();
+            }
+            None => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::TestAppContext;
+    use gpui_component::Root;
+
+    #[gpui::test]
+    fn save_close_discard_and_restore_without_dispatch(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            bind_keys(cx);
+            crate::workspace::bind_keys(cx);
+        });
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("workspace");
+        let mut page = None;
+        let (_, cx) = cx.add_window_view(|window, cx| {
+            let shell = cx.new(|cx| {
+                let mut shell = Shell::empty(false, cx);
+                shell.loaded(Store::open(&path), window, cx);
+                shell
+            });
+            page = Some(shell.clone());
+            Root::new(shell, window, cx)
+        });
+        let shell = page.unwrap();
+        let key = |key: &str| {
+            format!(
+                "{}-{key}",
+                if cfg!(target_os = "macos") {
+                    "cmd"
+                } else {
+                    "ctrl"
+                }
+            )
+        };
+        cx.simulate_keystrokes(&key("n"));
+        cx.simulate_input("Orders");
+        cx.simulate_keystrokes("enter");
+        cx.simulate_input("http://127.0.0.1:1/");
+        cx.simulate_keystrokes("alt-1");
+        cx.simulate_input("123");
+        cx.simulate_keystrokes(&key("d"));
+        cx.simulate_input("4");
+        cx.simulate_keystrokes(&key("s"));
+        cx.run_until_parked();
+        let saved = Store::open(&path).unwrap().1;
+        let request = saved.entries[0].request().unwrap();
+        assert_eq!(request.cases.len(), 2);
+        assert_eq!(request.selected, request.cases[1].id);
+        assert_eq!(request.url, "http://127.0.0.1:1/");
+        cx.simulate_input("5");
+        cx.simulate_keystrokes(&key("w"));
+        cx.simulate_prompt_answer("Cancel");
+        cx.run_until_parked();
+        cx.update(|_, cx| assert!(shell.read(cx).drafts[0].dirty(cx)));
+        cx.simulate_keystrokes(&key("w"));
+        cx.simulate_prompt_answer("Discard");
+        cx.run_until_parked();
+        assert!(Store::open(&path).unwrap().1.tabs.is_empty());
+        cx.simulate_keystrokes(&key("shift-t"));
+        cx.update(|window, cx| {
+            shell.update(cx, |shell, cx| {
+                assert_eq!(&shell.drafts[0].editor.read(cx).snapshot(cx), request);
+                let mut restored = Shell::empty(false, cx);
+                restored.loaded(Ok((shell.store.take().unwrap(), saved.clone())), window, cx);
+                assert_eq!(&restored.drafts[0].editor.read(cx).snapshot(cx), request);
+                assert!(restored.client.get().is_none() && shell.client.get().is_none());
+            });
+        });
+    }
+}

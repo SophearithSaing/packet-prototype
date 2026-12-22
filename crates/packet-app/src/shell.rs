@@ -1,3 +1,5 @@
+mod persistence;
+
 use gpui::{
     App, Decorations, Div, Entity, FocusHandle, FontWeight, KeyBinding, ScrollHandle, SharedString,
     Stateful, WeakEntity, Window, actions, div, prelude::*, px, rgb,
@@ -12,7 +14,20 @@ use crate::{
     workspace::{SharedClient, Workspace, bar, button, button_base, method_color},
 };
 
-actions!(packet, [NewRequest, NextRequest]);
+use packet_core::{Entry, Id, Kind, Library, Method, Request};
+use packet_services::storage::Store;
+use persistence::Close;
+
+actions!(
+    packet,
+    [
+        NewRequest,
+        NextRequest,
+        SaveRequest,
+        CloseRequest,
+        OpenRecent
+    ]
+);
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
@@ -26,16 +41,65 @@ pub fn bind_keys(cx: &mut App) {
             Some("Packet"),
         ),
         KeyBinding::new("ctrl-tab", NextRequest, Some("Packet")),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-s"
+            } else {
+                "ctrl-s"
+            },
+            SaveRequest,
+            Some("Packet"),
+        ),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-w"
+            } else {
+                "ctrl-w"
+            },
+            CloseRequest,
+            Some("Packet"),
+        ),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-shift-t"
+            } else {
+                "ctrl-shift-t"
+            },
+            OpenRecent,
+            Some("Packet"),
+        ),
     ]);
 }
 
 struct Draft {
+    id: Id,
+    parent: Option<Id>,
+    saved: Option<u64>,
     _changes: gpui::Subscription,
     name: SharedString,
     editor: Entity<Workspace>,
 }
 
+impl Draft {
+    fn dirty(&self, cx: &App) -> bool {
+        self.saved != Some(self.editor.read(cx).revision)
+    }
+}
+
+#[derive(PartialEq)]
+enum Phase {
+    Loading,
+    Failed(&'static str),
+    Ready,
+    Saving,
+}
+
 pub struct Shell {
+    library: Library,
+    store: Option<Store>,
+    phase: Phase,
+    error: Option<&'static str>,
+    prompting: bool,
     drafts: Vec<Draft>,
     active: usize,
     tabs: ScrollHandle,
@@ -46,31 +110,65 @@ pub struct Shell {
 
 impl Shell {
     pub fn new(demo: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let mut shell = Self {
+        let mut shell = Self::empty(demo, cx);
+        if demo {
+            shell.open(
+                &Entry::new(
+                    "Preview order",
+                    None,
+                    Kind::Request(Request::new(Method::Post, String::new()).into()),
+                ),
+                window,
+                cx,
+            );
+        } else {
+            shell.load(window, cx);
+        }
+        shell
+    }
+
+    fn empty(demo: bool, cx: &mut Context<Self>) -> Self {
+        Self {
+            phase: Phase::Ready,
+            store: None,
+            error: None,
+            prompting: false,
+            library: Library::default(),
             drafts: Vec::new(),
             active: 0,
             tabs: ScrollHandle::new(),
             welcome: cx.focus_handle(),
             client: SharedClient::default(),
             demo,
-        };
-        if demo {
-            shell.create("Preview order".into(), window, cx);
-        } else {
-            shell.welcome.focus(window, cx);
         }
-        shell
     }
 
-    fn create(&mut self, name: SharedString, window: &mut Window, cx: &mut Context<Self>) {
-        let editor = cx.new(|cx| Workspace::new(self.demo, self.client.clone(), window, cx));
+    fn open(&mut self, entry: &Entry, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(index) = self.drafts.iter().position(|draft| draft.id == entry.id) {
+            self.select(index, window, cx);
+            return;
+        }
+        let Some(request) = entry.request() else {
+            return;
+        };
+        let editor =
+            cx.new(|cx| Workspace::restore(self.demo, request, self.client.clone(), window, cx));
         let changes = cx.observe(&editor, |_, _, cx| cx.notify());
         self.drafts.push(Draft {
-            name,
+            id: entry.id,
+            parent: entry.parent,
+            saved: self.library.get(entry.id).map(|_| 0),
+            name: entry.name.clone().into(),
             editor,
             _changes: changes,
         });
         self.select(self.drafts.len() - 1, window, cx);
+    }
+
+    fn reopen(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(entry) = self.library.get(id).cloned() {
+            self.open(&entry, window, cx);
+        }
     }
 
     fn select(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -83,7 +181,7 @@ impl Shell {
     }
 
     fn new_request(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.demo {
+        if self.demo || self.phase != Phase::Ready {
             return;
         }
         let shell = cx.weak_entity();
@@ -100,6 +198,7 @@ impl Shell {
     }
 
     fn welcome(&self, cx: &Context<Self>) -> Div {
+        let recent = !self.library.recent.is_empty();
         div()
             .flex()
             .flex_col()
@@ -113,17 +212,47 @@ impl Shell {
                     .mt(px(16.))
                     .text_size(px(24.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("No requests yet"),
+                    .child(if recent {
+                        "Recent requests"
+                    } else {
+                        "No requests yet"
+                    }),
             )
             .child(
                 div()
                     .mt(px(6.))
                     .mb(px(24.))
                     .text_color(rgb(MUTED))
-                    .child("Create a request to get started."),
+                    .child(if recent {
+                        "Open a saved request or start a new one."
+                    } else {
+                        "Create a request to get started."
+                    }),
+            )
+            .children(
+                self.library
+                    .recent
+                    .iter()
+                    .take(5)
+                    .filter_map(|&id| self.library.get(id))
+                    .enumerate()
+                    .map(|(index, entry)| {
+                        let id = entry.id;
+                        button(("recent", index))
+                            .w(px(320.))
+                            .justify_start()
+                            .child(entry.request().unwrap().method.label())
+                            .child(div().truncate().child(entry.name.clone()))
+                            .on_click(
+                                cx.listener(move |shell, _, window, cx| {
+                                    shell.reopen(id, window, cx)
+                                }),
+                            )
+                    }),
             )
             .child(
                 primary("first-request")
+                    .mt(px(16.))
                     .track_focus(&self.welcome)
                     .child(icon('\u{e145}'))
                     .child("New request")
@@ -163,6 +292,19 @@ impl Shell {
                             .child(method.label()),
                     )
                     .child(div().max_w(px(240.)).truncate().child(draft.name.clone()))
+                    .when(!self.demo, |tab| {
+                        let id = draft.id;
+                        tab.when(draft.dirty(cx), |tab| tab.child("•")).child(
+                            button(("close-tab", index))
+                                .px(px(4.))
+                                .aria_label("Close request")
+                                .child("×")
+                                .on_click(cx.listener(move |shell, _, window, cx| {
+                                    cx.stop_propagation();
+                                    shell.close(Close::Tab(id), window, cx);
+                                })),
+                        )
+                    })
                     .on_click(
                         cx.listener(move |shell, _, window, cx| shell.select(index, window, cx)),
                     )
@@ -194,6 +336,24 @@ impl Render for Shell {
             .flex_col()
             .key_context("Packet")
             .on_action(
+                cx.listener(|shell, _: &SaveRequest, window, cx| shell.save_active(window, cx)),
+            )
+            .on_action(cx.listener(|shell, _: &CloseRequest, window, cx| {
+                if let Some(draft) = shell.drafts.get(shell.active) {
+                    shell.close(Close::Tab(draft.id), window, cx);
+                }
+            }))
+            .on_action(cx.listener(|shell, _: &OpenRecent, window, cx| {
+                if let Some(&id) = shell
+                    .library
+                    .recent
+                    .iter()
+                    .find(|&&id| !shell.drafts.iter().any(|d| d.id == id))
+                {
+                    shell.reopen(id, window, cx);
+                }
+            }))
+            .on_action(
                 cx.listener(|shell, _: &NewRequest, window, cx| shell.new_request(window, cx)),
             )
             .on_action(cx.listener(|shell, _: &NextRequest, window, cx| {
@@ -205,19 +365,68 @@ impl Render for Shell {
             .font_family(INTER)
             .text_size(px(14.))
             .text_color(rgb(INK))
-            .when(client_title, |page| page.child(TitleBar::new()))
+            .when(client_title, |page| {
+                page.child(TitleBar::new().on_close_window(
+                    cx.listener(|shell, _, window, cx| shell.close_window(window, cx)),
+                ))
+            })
             .child(
-                bar(56.).justify_between().child(signature()).child(
+                bar(56.)
+                    .child(signature())
+                    .child(
+                        div()
+                            .ml_auto()
+                            .text_size(px(13.))
+                            .text_color(rgb(MUTED))
+                            .child(if self.demo {
+                                "Offline example"
+                            } else {
+                                "Local HTTP"
+                            }),
+                    )
+                    .when(!self.demo && !self.drafts.is_empty(), |row| {
+                        row.child(
+                            button("save")
+                                .child(if self.phase == Phase::Saving {
+                                    "Saving…"
+                                } else if self.drafts[self.active].dirty(cx) {
+                                    "Save"
+                                } else {
+                                    "Saved"
+                                })
+                                .on_click(cx.listener(|shell, _, window, cx| {
+                                    shell.save_active(window, cx)
+                                })),
+                        )
+                    }),
+            )
+            .when_some(self.error, |page, error| {
+                page.child(bar(40.).text_color(rgb(ERROR)).child(error))
+            });
+        match self.phase {
+            Phase::Loading => return page.child(bar(60.).child("Opening workspace…")),
+            Phase::Failed(message) => {
+                return page.child(
                     div()
-                        .text_size(px(13.))
-                        .text_color(rgb(MUTED))
-                        .child(if self.demo {
-                            "Offline example"
-                        } else {
-                            "Session only  ·  Local HTTP"
-                        }),
-                ),
-            );
+                        .flex_1()
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .justify_center()
+                        .gap(px(16.))
+                        .child(message)
+                        .child(
+                            primary("retry")
+                                .track_focus(&self.welcome)
+                                .child("Retry")
+                                .on_click(
+                                    cx.listener(|shell, _, window, cx| shell.load(window, cx)),
+                                ),
+                        ),
+                );
+            }
+            _ => {}
+        }
         if let Some(draft) = self.drafts.get(self.active) {
             page.child(self.request_tabs(cx))
                 .child(div().flex_1().min_h_0().child(draft.editor.clone()))
@@ -253,7 +462,18 @@ impl CreateRequest {
         let name = value.trim();
         self.error = if name.is_empty() {
             Some("Enter a request name.")
-        } else if shell.read(cx).drafts.iter().any(|draft| draft.name == name) {
+        } else if shell
+            .read(cx)
+            .drafts
+            .iter()
+            .any(|draft| draft.parent.is_none() && draft.name == name)
+            || shell
+                .read(cx)
+                .library
+                .entries
+                .iter()
+                .any(|entry| entry.parent.is_none() && entry.name == name)
+        {
             Some("A request already uses that name.")
         } else {
             None
@@ -265,7 +485,15 @@ impl CreateRequest {
         }
         window.close_dialog(cx);
         shell.update(cx, |shell, cx| {
-            shell.create(name.to_owned().into(), window, cx)
+            shell.open(
+                &Entry::new(
+                    name,
+                    None,
+                    Kind::Request(Request::new(Method::Post, String::new()).into()),
+                ),
+                window,
+                cx,
+            )
         });
     }
 }
@@ -289,7 +517,7 @@ impl Render for CreateRequest {
                 div()
                     .text_size(px(13.))
                     .text_color(rgb(MUTED))
-                    .child("This POST request will stay open for this session."),
+                    .child("Local draft. Save to keep this request on this device."),
             )
             .child(
                 div()
@@ -327,7 +555,11 @@ mod tests {
         });
         let mut shell = None;
         let (_, cx) = cx.add_window_view(|window, cx| {
-            let page = cx.new(|cx| Shell::new(false, window, cx));
+            let page = cx.new(|cx| {
+                let shell = Shell::empty(false, cx);
+                shell.welcome.focus(window, cx);
+                shell
+            });
             shell = Some(page.clone());
             Root::new(page, window, cx)
         });

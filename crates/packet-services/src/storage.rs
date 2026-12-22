@@ -71,6 +71,25 @@ impl Store {
 
     pub fn save(&mut self, library: &Library) -> Result<(), &'static str> {
         library.validate()?;
+        for request in library.entries.iter().filter_map(|entry| entry.request()) {
+            if let Ok(url) = url::Url::parse(&request.url)
+                && (!url.username().is_empty()
+                    || url.password().is_some()
+                    || url.query_pairs().any(|(key, _)| {
+                        matches!(
+                            key.to_ascii_lowercase().as_str(),
+                            "access_token"
+                                | "api_key"
+                                | "apikey"
+                                | "api-key"
+                                | "password"
+                                | "token"
+                        )
+                    }))
+            {
+                return Err("Remove credentials from the URL before saving.");
+            }
+        }
         let data = serde_json::to_string(library).map_err(|_| WRITE_ERROR)?;
         let rows = self
             .connection
@@ -110,6 +129,22 @@ mod tests {
         db.save(&library).unwrap();
         assert!(other.save(&old).is_err());
         assert_eq!(Store::open(&path).unwrap().1, library);
+    }
+
+    #[test]
+    fn refuse_embedded_url_credentials_without_writing() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("db");
+        let (mut db, mut library) = Store::open(&path).unwrap();
+        for address in [
+            "http://name:secret@localhost/",
+            "http://localhost/?api_key=secret",
+        ] {
+            let request = Request::new(Method::Get, address.into());
+            library.entries = vec![Entry::new("test", None, Kind::Request(request.into()))];
+            assert!(db.save(&library).is_err());
+        }
+        assert_eq!(Store::open(&path).unwrap().1, Library::default());
     }
 
     #[test]

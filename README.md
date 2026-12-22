@@ -17,6 +17,15 @@ cargo run --locked
 ```
 
 Press Ctrl+N to create a named request. Use Ctrl+Tab to switch open requests.
+Ctrl+S saves the current request and its payloads. Ctrl+W closes a tab and
+Ctrl+Shift+T reopens a recent request. Use Command on macOS for these shortcuts
+except Ctrl+Tab. Closing an edited tab or window prompts you to save or discard.
+
+The workspace is stored in `workspace.sqlite3` under the local application
+data directory (`~/.local/share/packet` on Linux by default). Set `PACKET_DATA_DIR`
+to use a separate directory. Saved URLs and bodies are plain text; keep secrets
+out of them. Responses stay in memory. Restoring tabs never sends a request.
+
 Choose a method, enter a local HTTP URL, edit a JSON or text body and press
 Ctrl+Enter (Command+Enter on macOS) to send the active payload. The prototype allows loopback addresses
 only and skips proxies, retries and redirects. The timeout is 30 seconds and
@@ -26,7 +35,7 @@ Use `cargo run --locked -- --demo` to open the offline order example. Switch
 payloads with Alt+1–9 (Option on macOS), add with `+`, or duplicate with Ctrl+D
 (Command+D on macOS) while editing a body. Rename the active payload with
 F2 or the payload menu. Enter saves a name and Escape cancels the edit.
-Changes are in memory only.
+The offline example never reads or writes your workspace.
 
 ## Check a change
 

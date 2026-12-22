@@ -17,3 +17,7 @@ Status: In progress
 **Problem:** A broken file or a second window could overwrite saved requests.
 
 **Decision:** Check the SQLite file version and saved revision before writing, and leave unreadable files alone.
+
+**Problem:** A user can edit a request while it is being saved.
+
+**Decision:** Mark only the saved revision as clean and keep the tab open if newer edits exist.

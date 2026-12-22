@@ -37,6 +37,12 @@ fn open_workspace(cx: &mut App) {
     cx.open_window(options, move |window, cx| {
         window.set_window_title("Packet");
         let workspace = cx.new(|cx| Shell::new(demo, window, cx));
+        let shell = workspace.downgrade();
+        window.on_window_should_close(cx, move |window, cx| {
+            shell
+                .update(cx, |shell, cx| shell.close_window(window, cx))
+                .is_err()
+        });
         cx.new(|cx| Root::new(workspace, window, cx))
     })
     .detach_and_log_err(cx);

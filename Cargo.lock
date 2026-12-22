@@ -4512,6 +4512,7 @@ dependencies = [
  "packet-core",
  "packet-services",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

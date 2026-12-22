@@ -19,7 +19,7 @@ use gpui_component::{
     button::{Button, ButtonVariants},
     menu::{DropdownMenu, PopupMenuItem},
 };
-use packet_core::{Case, Format, Id, Method};
+use packet_core::{Case, Format, Id, Method, Request};
 use packet_services::LocalClient;
 
 actions!(
@@ -90,8 +90,9 @@ pub struct Workspace {
 }
 
 impl Workspace {
-    pub fn new(
+    pub fn restore(
         demo: bool,
+        request: &Request,
         client: SharedClient,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -99,7 +100,7 @@ impl Workspace {
         let url = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder("http://localhost:8080/")
-                .default_value(if demo { demo::URL } else { "" })
+                .default_value(if demo { demo::URL } else { &request.url }.to_owned())
         });
         let changes = cx.subscribe(&url, |workspace, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
@@ -112,21 +113,54 @@ impl Workspace {
         let payloads = if demo {
             demo::cases(window, cx)
         } else {
-            vec![Payload::new("Standard", String::new(), window, cx)]
+            request
+                .cases
+                .iter()
+                .cloned()
+                .map(|case| Payload::restore(case, window, cx))
+                .collect()
         };
+        let active = if demo {
+            1
+        } else {
+            payloads
+                .iter()
+                .position(|case| case.id == request.selected)
+                .unwrap_or(0)
+        };
+        let tab_scroll = ScrollHandle::new();
+        tab_scroll.scroll_to_item(active);
         url.focus_handle(cx).focus(window, cx);
         Self {
-            method: Method::Post,
+            method: request.method,
             revision: 0,
             url,
             _url_changes: changes,
             payloads,
-            active: usize::from(demo),
-            tab_scroll: ScrollHandle::new(),
+            active,
+            tab_scroll,
             rename: None,
             demo,
             client,
             next_run: 0,
+        }
+    }
+
+    pub fn snapshot(&self, cx: &App) -> Request {
+        Request {
+            method: self.method,
+            url: self.url.read(cx).value().to_string(),
+            selected: self.payloads[self.active].id,
+            cases: self
+                .payloads
+                .iter()
+                .map(|case| Case {
+                    id: case.id,
+                    name: case.name.to_string(),
+                    format: case.format,
+                    body: case.body.read(cx).value().to_string(),
+                })
+                .collect(),
         }
     }
 
