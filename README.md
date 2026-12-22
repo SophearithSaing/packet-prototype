@@ -56,7 +56,7 @@ Duplicating an environment leaves secret values and session cookies behind.
 
 Alt+A opens Auth. Choose a secret variable or store a credential for the
 current environment, then save the request. **Use as collection default**
-sets the scheme for requests using Inherit. Query API keys always trigger
+sets the scheme for requests using Inherit. Query API keys and secret variables in the query trigger
 a warning because server logs can record the URL.
 
 Ctrl+Shift+J opens Cookies. Browse jars without changing the request target.

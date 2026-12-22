@@ -84,7 +84,10 @@ fn shared_host_isolates_cookies_and_secrets_and_refuses_redirects() {
     ] {
         request.fields.omit_cookies = omit;
         let prepared = Prepared::new(&request, target(env), &inherited, jars.clone()).unwrap();
-        let reply = block_on(client.send(prepared.authorize(false).unwrap())).unwrap();
+        let warning = prepared.confirmation().unwrap();
+        assert!(warning.contains("server logs"));
+        assert!(!warning.contains("test-secret"));
+        let reply = block_on(client.send(prepared.authorize(true).unwrap())).unwrap();
         assert!(reply.status.starts_with("302"));
         assert!(
             !redacted_command(&request, target(env), &inherited)
@@ -116,6 +119,41 @@ fn shared_host_isolates_cookies_and_secrets_and_refuses_redirects() {
     let (mut store, _) = storage::Store::open(&path).unwrap();
     store.save(&library).unwrap();
     assert!(!String::from_utf8_lossy(&std::fs::read(path).unwrap()).contains("test-secret"));
+}
+
+#[test]
+fn cookie_change_during_confirmation_prevents_dispatch() {
+    let server = TcpListener::bind("127.0.0.1:0").unwrap();
+    server.set_nonblocking(true).unwrap();
+    let url = format!("http://{}/", server.local_addr().unwrap());
+    let request = Request::new(Method::Post, url.clone());
+    let mut env = Environment::new("Live");
+    env.production = true;
+    let jars = SharedJars::default();
+    let prepared = Prepared::new(
+        &request,
+        Target {
+            environment: Some(&env),
+            credentials: &Vault,
+        },
+        &Auth::default(),
+        jars.clone(),
+    )
+    .unwrap();
+    assert!(prepared.confirmation().is_some());
+    jars.lock()
+        .unwrap()
+        .receive(Some(env.id), &url.parse().unwrap(), "user=test-secret");
+    let client = HttpClient::new().unwrap();
+    let result = block_on(client.send(prepared.authorize(true).unwrap()));
+    assert_eq!(
+        result.err(),
+        Some("Cookies changed. Review and send again.")
+    );
+    assert_eq!(
+        server.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
 }
 
 fn prepare(address: &str, method: Method, body: &str) -> Check<Prepared> {

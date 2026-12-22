@@ -25,7 +25,7 @@ pub struct Prepared {
     resolved: Resolved,
     method: Method,
     scope: Option<Id>,
-    omit_cookies: bool,
+    cookies: Option<String>,
     jars: SharedJars,
     confirmation: Option<String>,
 }
@@ -82,12 +82,17 @@ impl Prepared {
         let method = request.method;
         let production = target.environment.is_some_and(|env| env.production);
         let write = !matches!(method, Method::Get | Method::Head | Method::Options);
-        let auth = if request.fields.auth.scheme == Scheme::Inherit {
-            inherited
+        let query_key = resolved.query_credentials;
+        let scope = target.environment.map(|env| env.id);
+        let cookies = if request.fields.omit_cookies {
+            None
         } else {
-            &request.fields.auth
+            Some(
+                jars.lock()
+                    .map_err(|_| "Cookie jar unavailable.")?
+                    .header(scope, &resolved.url),
+            )
         };
-        let query_key = auth.scheme == Scheme::QueryKey;
         let confirmation = (!local || (production && write) || query_key).then(|| {
             format!(
                 "{} {} to {} · {}?{}",
@@ -105,9 +110,9 @@ impl Prepared {
         Ok(Self {
             resolved,
             method,
-            scope: target.environment.map(|e| e.id),
+            scope,
             jars,
-            omit_cookies: request.fields.omit_cookies,
+            cookies,
             confirmation,
         })
     }
@@ -194,19 +199,27 @@ async fn execute(http: Client, request: Prepared) -> Result<Reply, &'static str>
     let started = Instant::now();
     let method =
         reqwest::Method::from_bytes(request.method.label().as_bytes()).expect("built-in method");
-    let Resolved { url, headers, body } = request.resolved;
+    let Resolved {
+        url, headers, body, ..
+    } = request.resolved;
     let mut builder = http.request(method, url.clone());
     for (name, value) in headers {
         builder = builder.header(name, value);
     }
-    if !request.omit_cookies {
-        let cookies = request
+    if let Some(cookies) = request.cookies {
+        let current = request
             .jars
             .lock()
             .map_err(|_| "Cookie jar unavailable.")?
             .header(request.scope, &url);
+        if current != cookies {
+            return Err("Cookies changed. Review and send again.");
+        }
         if !cookies.is_empty() {
-            builder = builder.header(reqwest::header::COOKIE, cookies);
+            let mut value = reqwest::header::HeaderValue::from_str(&cookies)
+                .map_err(|_| "Invalid cookie header.")?;
+            value.set_sensitive(true);
+            builder = builder.header(reqwest::header::COOKIE, value);
         }
     }
     if !body.is_empty() {

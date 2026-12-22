@@ -303,12 +303,13 @@ pub struct Target<'a> {
 
 pub struct Resolved {
     pub url: Url,
+    pub query_credentials: bool,
     pub headers: Vec<(HeaderName, HeaderValue)>,
     pub body: String,
 }
 
 impl Target<'_> {
-    fn variable(&self, key: &str, allow_secret: bool) -> Check<String> {
+    fn variable(&self, key: &str) -> Check<&Value> {
         let env = self
             .environment
             .ok_or("Choose an environment for the variables in this request.")?;
@@ -317,21 +318,29 @@ impl Target<'_> {
             .iter()
             .find(|v| v.name == key)
             .ok_or("Missing variable in this environment.")?;
-        match &variable.value {
-            Value::Text(text) => Ok(text.clone()),
-            Value::Secret(id) if allow_secret => self.credentials.read(Some(env.id), *id),
-            Value::Secret(_) => Err("Secrets cannot be used in a host or path."),
-        }
+        Ok(&variable.value)
     }
 
     fn substitute(&self, text: &str, allow_secret: bool) -> Check<String> {
+        self.expand(text, allow_secret).map(|(value, _)| value)
+    }
+
+    fn expand(&self, text: &str, allow_secret: bool) -> Check<(String, bool)> {
+        let mut secret = false;
         let mut rest = text;
         let mut result = String::new();
         while let Some((part, tail)) = rest.split_once("{{") {
             let (key, next) = tail
                 .split_once("}}")
                 .ok_or("Unclosed variable reference.")?;
-            let value = self.variable(key.trim(), allow_secret)?;
+            let value = match self.variable(key.trim())? {
+                Value::Text(text) => text.clone(),
+                Value::Secret(id) if allow_secret => {
+                    secret = true;
+                    self.credentials.read(self.environment.map(|e| e.id), *id)?
+                }
+                Value::Secret(_) => return Err("Secrets cannot be used in a host or path."),
+            };
             if value.is_empty() {
                 return Err("An environment variable is empty.");
             }
@@ -340,7 +349,7 @@ impl Target<'_> {
             rest = next;
         }
         result.push_str(rest);
-        Ok(result)
+        Ok((result, secret))
     }
 
     pub fn destination(&self, address: &str) -> Check<Url> {
@@ -365,16 +374,10 @@ impl Target<'_> {
         let missing = "Set a credential for this environment in Auth.";
         let value = match &auth.credential {
             Credential::Missing => return Err(missing),
-            Credential::Variable(key) => {
-                if self.environment.is_some_and(|env| {
-                    env.variables
-                        .iter()
-                        .any(|v| v.name == *key && matches!(v.value, Value::Text(_)))
-                }) {
-                    return Err("Choose a Secret variable for authentication.");
-                }
-                self.variable(key, true)?
-            }
+            Credential::Variable(key) => match self.variable(key)? {
+                Value::Secret(id) => self.credentials.read(scope, *id)?,
+                Value::Text(_) => return Err("Choose a Secret variable for authentication."),
+            },
             Credential::Stored(map) => self
                 .credentials
                 .read(scope, *map.get(&scope.unwrap_or_default()).ok_or(missing)?)?,
@@ -395,7 +398,12 @@ impl Target<'_> {
         } else {
             &fields.auth
         };
-        let params = query(&fields.params, |s| Ok(encoded(&self.substitute(s, true)?)))?;
+        let mut query_credentials = auth.scheme == Scheme::QueryKey;
+        let params = query(&fields.params, |s| {
+            let (value, secret) = self.expand(s, true)?;
+            query_credentials |= secret;
+            Ok(encoded(&value))
+        })?;
         if !params.is_empty() {
             url.set_query(Some(&params));
         }
@@ -469,7 +477,12 @@ impl Target<'_> {
             url.query_pairs_mut()
                 .append_pair(&auth.name, &self.credential(auth)?);
         }
-        Ok(Resolved { url, headers, body })
+        Ok(Resolved {
+            url,
+            query_credentials,
+            headers,
+            body,
+        })
     }
 
     fn body(&self, case: &Case) -> Check<(String, String)> {

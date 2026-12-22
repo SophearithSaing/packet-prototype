@@ -17,3 +17,7 @@ Status: In progress
 **Problem:** A remote destination or redirect could receive credentials without the user’s approval.
 
 **Decision:** Require verified HTTPS outside loopback, confirm remote sends and production writes, and return redirects without following them.
+
+**Problem:** Another request can change the session while a confirmation is open.
+
+**Decision:** Capture eligible cookies during preparation and stop the send if they change before dispatch.
