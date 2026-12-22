@@ -1,0 +1,412 @@
+{
+  "status": "draft",
+  "principles": [
+    "Use one graphite action per view. Mark the current selection in teal and show keyboard focus with a separate outline.",
+    "Keep the destination, active payload and response visible together.",
+    "Every pointer action has a named command. Show shortcuts where they apply.",
+    "Preserve the editor when inspecting multiple environments."
+  ],
+  "brandIdentity": {
+    "name": "Packet",
+    "concept": "Three teal faces of a folded P suggest the separate payloads inside one HTTP request. A compact live Inter signature sits beside it in the desktop toolbar.",
+    "documentation": "design-system/brand/README.md",
+    "wordmark": {
+      "text": "Packet",
+      "family": "--ds-font-display",
+      "weight": 720
+    },
+    "assets": [
+      {
+        "name": "Toolbar signature",
+        "kind": "mark",
+        "path": "design-system/brand/mark.svg",
+        "background": "--ds-paper",
+        "foreground": "--ds-ink",
+        "usage": "Teal on white and pale gray."
+      },
+      {
+        "name": "Single ink",
+        "kind": "mark",
+        "path": "design-system/brand/mono.svg",
+        "background": "--ds-paper",
+        "foreground": "--ds-ink",
+        "usage": "Monochrome signature on white."
+      },
+      {
+        "name": "Desktop icon",
+        "kind": "app-icon",
+        "path": "design-system/brand/app-icon.svg",
+        "background": "--ds-canvas",
+        "foreground": "--ds-ink",
+        "usage": "Launcher or task switcher, at least 24 px."
+      }
+    ],
+    "guidelines": [
+      "Use a 20 px or larger symbol in the signature. Leave one quarter of its height clear.",
+      "Keep the three faces separate. Preserve proportions and orientation.",
+      "Name the standalone asset Packet. Hide it beside the live wordmark."
+    ]
+  },
+  "colorGroups": [
+    {
+      "name": "Chrome and focus",
+      "description": "A solid graphite button identifies the main action. Teal marks the active request, payload and keyboard location. White editors sit against pale gray navigation.",
+      "colors": [
+        {
+          "name": "Graphite",
+          "token": "--ds-accent",
+          "usage": "Send and Run again.",
+          "foreground": "--ds-on-accent"
+        },
+        {
+          "name": "Graphite hover",
+          "token": "--ds-accent-hover",
+          "usage": "Pointer over the main action.",
+          "foreground": "--ds-on-accent"
+        },
+        {
+          "name": "Graphite pressed",
+          "token": "--ds-accent-pressed",
+          "usage": "Main action held down.",
+          "foreground": "--ds-on-accent"
+        },
+        {
+          "name": "On graphite",
+          "token": "--ds-on-accent",
+          "usage": "Action labels and shortcut hints."
+        },
+        {
+          "name": "Teal",
+          "token": "--ds-focus",
+          "usage": "Focus ring, caret and active tabs."
+        },
+        {
+          "name": "Selection",
+          "token": "--ds-accent-soft",
+          "usage": "Selected request and payload.",
+          "foreground": "--ds-active"
+        },
+        {
+          "name": "Deep teal",
+          "token": "--ds-active",
+          "usage": "Selected labels and check marks."
+        },
+        {
+          "name": "Active line",
+          "token": "--ds-line",
+          "usage": "Current line in the focused editor."
+        },
+        {
+          "name": "Canvas",
+          "token": "--ds-canvas",
+          "usage": "Explorer, open requests and shortcuts."
+        },
+        {
+          "name": "Paper",
+          "token": "--ds-paper",
+          "usage": "Code and controls."
+        },
+        {
+          "name": "Surface",
+          "token": "--ds-surface",
+          "usage": "Variables, counts and hover."
+        }
+      ]
+    },
+    {
+      "name": "Type and boundaries",
+      "description": "Fine boundaries keep the code prominent.",
+      "colors": [
+        {
+          "name": "Ink",
+          "token": "--ds-ink",
+          "usage": "Headings and active requests."
+        },
+        {
+          "name": "Text",
+          "token": "--ds-text",
+          "usage": "Controls, tree rows and punctuation."
+        },
+        {
+          "name": "Muted",
+          "token": "--ds-muted",
+          "usage": "Inactive controls, line numbers, timings."
+        },
+        {
+          "name": "Border",
+          "token": "--ds-border",
+          "usage": "Pane seams and tabs."
+        },
+        {
+          "name": "Outline",
+          "token": "--ds-outline",
+          "usage": "Inputs and secondary buttons."
+        },
+        {
+          "name": "Guide",
+          "token": "--ds-guide",
+          "usage": "Indentation guides and buffer edges."
+        }
+      ]
+    },
+    {
+      "name": "HTTP and environments",
+      "description": "Read the method, status or environment by name. Each dot always accompanies a label.",
+      "colors": [
+        { "name": "Success", "token": "--ds-success", "usage": "2xx and GET." },
+        {
+          "name": "Success fill",
+          "token": "--ds-success-soft",
+          "usage": "Successful status.",
+          "foreground": "--ds-success"
+        },
+        {
+          "name": "Warning",
+          "token": "--ds-warning",
+          "usage": "Review messages and POST."
+        },
+        {
+          "name": "Warning fill",
+          "token": "--ds-warning-soft",
+          "usage": "Cautions during target review.",
+          "foreground": "--ds-warning"
+        },
+        {
+          "name": "Error",
+          "token": "--ds-error",
+          "usage": "Failed sends, validation and DELETE."
+        },
+        {
+          "name": "Error fill",
+          "token": "--ds-error-soft",
+          "usage": "Error badge.",
+          "foreground": "--ds-error"
+        },
+        {
+          "name": "Development",
+          "token": "--ds-development",
+          "usage": "Development dot."
+        },
+        { "name": "Staging", "token": "--ds-staging", "usage": "Staging dot." },
+        {
+          "name": "Production",
+          "token": "--ds-production",
+          "usage": "Production dot."
+        }
+      ]
+    },
+    {
+      "name": "JSON",
+      "description": "Use identical token colors in editable and read-only panes.",
+      "colors": [
+        {
+          "name": "Key",
+          "token": "--ds-key",
+          "usage": "JSON property and PATCH."
+        },
+        { "name": "String", "token": "--ds-string", "usage": "Quoted value." },
+        {
+          "name": "Number",
+          "token": "--ds-number",
+          "usage": "Numeric literal."
+        },
+        {
+          "name": "Literal",
+          "token": "--ds-boolean",
+          "usage": "Boolean or null."
+        }
+      ]
+    }
+  ],
+  "typography": [
+    {
+      "name": "Signature",
+      "sample": "Packet",
+      "family": "--ds-font-display",
+      "size": 21,
+      "weight": 720,
+      "lineHeight": 1,
+      "tracking": "-0.04em",
+      "usage": "Live toolbar wordmark."
+    },
+    {
+      "name": "View title",
+      "sample": "Environment responses",
+      "family": "--ds-font-display",
+      "size": 21,
+      "weight": 630,
+      "lineHeight": 1.35,
+      "tracking": "-0.035em",
+      "usage": "Focused views."
+    },
+    {
+      "name": "Dialog",
+      "sample": "Send to multiple environments",
+      "family": "--ds-font-sans",
+      "size": 18,
+      "weight": 630,
+      "lineHeight": 1.4,
+      "tracking": "-0.025em",
+      "usage": "Title of a floating task."
+    },
+    {
+      "name": "Column",
+      "sample": "Development",
+      "family": "--ds-font-sans",
+      "size": 16,
+      "weight": 620,
+      "lineHeight": 1.45,
+      "tracking": "-0.02em",
+      "usage": "Environment names."
+    },
+    {
+      "name": "Action",
+      "sample": "Send",
+      "family": "--ds-font-sans",
+      "size": 14,
+      "weight": 620,
+      "lineHeight": 1.45,
+      "tracking": "-0.012em",
+      "usage": "Primary action and pane headings."
+    },
+    {
+      "name": "Body",
+      "sample": "Preview order",
+      "family": "--ds-font-sans",
+      "size": 14,
+      "weight": 450,
+      "lineHeight": 1.45,
+      "tracking": "-0.012em",
+      "usage": "Request names and fields."
+    },
+    {
+      "name": "Tab",
+      "sample": "With coupon",
+      "family": "--ds-font-sans",
+      "size": 13,
+      "weight": 500,
+      "lineHeight": 1.45,
+      "tracking": "-0.012em",
+      "usage": "Navigation and compact controls."
+    },
+    {
+      "name": "Caption",
+      "sample": "Valid JSON",
+      "family": "--ds-font-sans",
+      "size": 12,
+      "weight": 450,
+      "lineHeight": 1.45,
+      "tracking": "-0.012em",
+      "usage": "Shortcut hints and status bars."
+    },
+    {
+      "name": "Editor",
+      "sample": "\"coupon\": \"SAVE20\"",
+      "family": "--ds-font-mono",
+      "size": 14,
+      "weight": 450,
+      "lineHeight": 1.786,
+      "tracking": "0",
+      "usage": "URL and code. Use 13.5 px on a 23 px line in three panes."
+    },
+    {
+      "name": "Method",
+      "sample": "PATCH",
+      "family": "--ds-font-mono",
+      "size": 12,
+      "weight": 720,
+      "lineHeight": 1.3,
+      "tracking": "-0.02em",
+      "usage": "Short HTTP verbs."
+    },
+    {
+      "name": "Metric",
+      "sample": "184 ms",
+      "family": "--ds-font-mono",
+      "size": 12,
+      "weight": 450,
+      "lineHeight": 1.5,
+      "tracking": "0",
+      "usage": "Bytes, time and host metadata."
+    }
+  ],
+  "spacing": [
+    { "token": "--ds-space-1", "name": "4", "usage": "Keycap padding" },
+    { "token": "--ds-space-2", "name": "8", "usage": "Icon gaps" },
+    { "token": "--ds-space-3", "name": "12", "usage": "Related actions" },
+    { "token": "--ds-space-4", "name": "16", "usage": "Editor inset" },
+    { "token": "--ds-space-5", "name": "20", "usage": "Pane headers" },
+    { "token": "--ds-space-6", "name": "24", "usage": "Response pane margins" },
+    { "token": "--ds-space-8", "name": "32", "usage": "Filter height" },
+    { "token": "--ds-space-12", "name": "48", "usage": "Pane header height" },
+    { "token": "--ds-space-16", "name": "64", "usage": "Code gutter" }
+  ],
+  "radii": [
+    {
+      "token": "--ds-radius-sm",
+      "name": "Small",
+      "usage": "Keycaps and variables"
+    },
+    {
+      "token": "--ds-radius-md",
+      "name": "Medium",
+      "usage": "Tree selection and payload tabs"
+    },
+    {
+      "token": "--ds-radius-lg",
+      "name": "Large",
+      "usage": "Address and actions"
+    },
+    {
+      "token": "--ds-radius-dialog",
+      "name": "Dialog",
+      "usage": "Floating windows"
+    },
+    {
+      "token": "--ds-radius-pill",
+      "name": "Round",
+      "usage": "Environment dots and switches"
+    }
+  ],
+  "shadows": [
+    {
+      "token": "--ds-shadow-sm",
+      "name": "Control",
+      "usage": "Raised inputs and keycaps"
+    },
+    {
+      "token": "--ds-shadow-md",
+      "name": "Menu",
+      "usage": "Context menus and suggestions"
+    },
+    {
+      "token": "--ds-shadow-dialog",
+      "name": "Dialog",
+      "usage": "Task overlays above a dimmed workspace"
+    }
+  ],
+  "requirements": {
+    "colors": [
+      "Aim for 4.5:1 text contrast on white and tinted rows. Use text for method, environment and outcome.",
+      "Pair selection with a fill or underline and keyboard focus with a separate 2 px teal ring and 2 px gap."
+    ],
+    "type": [
+      "Keep code aligned to fixed cells and disable programming ligatures. Preserve literal whitespace when copying.",
+      "Truncate long labels at the end with the full value on focus or hover. Scroll long URLs horizontally. Fall back to native fonts for missing scripts."
+    ],
+    "foundations": [
+      "Respect native title controls. Use 1 px separators, flat panes and floating elevation only for overlays.",
+      "Desktop controls use 24 px minimum targets and 32–42 px common rows. Expand targets to 44 px for touch.",
+      "Collapse the explorer before stacking the editor. Keep each environment response at least 420 px wide."
+    ],
+    "components": [
+      "Use graphite for the primary action and an outline for the environment picker. Lighten graphite on hover and darken it while pressed. Use neutral hover fills for secondary controls and confirm destructive actions.",
+      "Show disabled actions muted with a reason. During I/O offer Cancel. Keep field errors adjacent and focus the first invalid value.",
+      "The palette and review sheet trap focus until dismissed. Escape restores the prior focus handle. Protect secrets in previews."
+    ],
+    "screens": [
+      "Request retains cursor and state per payload. Each environment response has independent tabs, scrolling and search.",
+      "Show pending, cancelled and failed targets independently. Preserve completed results when another target fails."
+    ]
+  }
+}

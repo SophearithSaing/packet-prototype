@@ -1,0 +1,29 @@
+[data-screen="fields"] .packet .field-groups {
+  gap: 30px;
+  flex: 1;
+}
+[data-screen="fields"] .group-title {
+  margin-bottom: 12px;
+}
+[data-screen="fields"] .entries > div {
+  grid-template-columns: 26px 154px 1fr 28px;
+}
+[data-screen="fields"] .entries > div:not(.caption) {
+  height: 46px;
+}
+[data-screen="fields"] .entries > div:not(.muted) > .mono:nth-child(2) {
+  color: var(--ds-key);
+}
+[data-screen="fields"] .entries .editing {
+  border: 1px solid var(--ds-focus);
+  padding: 6px 8px;
+  margin: 0 -9px;
+  background: var(--ds-line);
+  border-radius: var(--ds-radius-sm);
+}
+[data-screen="fields"] .field-groups .fine {
+  margin-top: 10px;
+}
+[data-screen="fields"] .endpoint .mono {
+  font-size: 13px;
+}

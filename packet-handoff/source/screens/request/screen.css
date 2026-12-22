@@ -1,0 +1,9 @@
+[data-screen="request"] .cursor {
+  background: var(--ds-line);
+}
+[data-screen="request"] .cursor ins {
+  position: absolute;
+  height: 20px;
+  top: 3px;
+  border-left: 2px solid var(--ds-focus);
+}

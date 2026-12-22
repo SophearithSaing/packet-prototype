@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "id": "packet",
+  "name": "Packet",
+  "description": "A keyboard-first desktop HTTP client. Keep multiple payloads on one request and send a payload to several environments at once.",
+  "status": "draft",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "designSystem": {
+    "tokens": "design-system/tokens.css",
+    "spec": "design-system/spec.json"
+  },
+  "styles": [
+    "design-system/components.css",
+    "design-system/workspace.css",
+    "design-system/controls.css"
+  ],
+  "sources": [
+    "README.md",
+    "design-system/requirements.md",
+    "design-system/components.css",
+    "design-system/workspace.css",
+    "design-system/controls.css",
+    "design-system/brand/README.md",
+    "design-system/brand/mark.svg",
+    "design-system/brand/mono.svg",
+    "design-system/brand/app-icon.svg",
+    "design-system/fonts/InterVariable.woff2",
+    "design-system/fonts/Inter-OFL.txt",
+    "design-system/fonts/JetBrainsMono-Variable.ttf",
+    "design-system/fonts/JetBrains-Mono-LICENSE.txt",
+    "design-system/icons/symbols.ttf",
+    "design-system/icons/LICENSE.txt"
+  ],
+  "screens": [
+    {
+      "id": "request",
+      "name": "Request editor",
+      "group": "HTTP client",
+      "entry": "screens/request/screen.html",
+      "styles": ["screens/request/screen.css"],
+      "notes": "screens/request/notes.md",
+      "status": "draft"
+    },
+    {
+      "id": "responses",
+      "name": "Environment responses",
+      "group": "HTTP client",
+      "entry": "screens/responses/screen.html",
+      "styles": ["screens/responses/screen.css"],
+      "notes": "screens/responses/notes.md",
+      "status": "draft"
+    },
+    {
+      "id": "empty",
+      "name": "Empty workspace",
+      "group": "Editor states",
+      "entry": "screens/empty/screen.html",
+      "styles": ["screens/empty/screen.css"],
+      "notes": "screens/empty/notes.md",
+      "status": "draft"
+    },
+    {
+      "id": "auth",
+      "name": "Authentication",
+      "group": "Editor states",
+      "entry": "screens/auth/screen.html",
+      "styles": ["screens/auth/screen.css"],
+      "notes": "screens/auth/notes.md",
+      "status": "draft"
+    },
+    {
+      "id": "fields",
+      "name": "Parameters and headers",
+      "group": "Editor states",
+      "entry": "screens/fields/screen.html",
+      "styles": ["screens/fields/screen.css"],
+      "notes": "screens/fields/notes.md",
+      "status": "draft"
+    },
+    {
+      "id": "history",
+      "name": "Request history",
+      "group": "Editor states",
+      "entry": "screens/history/screen.html",
+      "styles": ["screens/history/screen.css"],
+      "notes": "screens/history/notes.md",
+      "status": "draft"
+    },
+    {
+      "id": "palette",
+      "name": "Command palette",
+      "group": "Overlays",
+      "entry": "screens/palette/screen.html",
+      "styles": ["screens/palette/screen.css"],
+      "notes": "screens/palette/notes.md",
+      "status": "draft"
+    },
+    {
+      "id": "targets",
+      "name": "Environment picker",
+      "group": "Overlays",
+      "entry": "screens/targets/screen.html",
+      "styles": ["screens/targets/screen.css"],
+      "notes": "screens/targets/notes.md",
+      "status": "draft"
+    },
+    {
+      "id": "environments",
+      "name": "Environment manager",
+      "group": "Overlays",
+      "entry": "screens/environments/screen.html",
+      "styles": ["screens/environments/screen.css"],
+      "notes": "screens/environments/notes.md",
+      "status": "draft"
+    },
+    {
+      "id": "cookies",
+      "name": "Cookie manager",
+      "group": "Overlays",
+      "entry": "screens/cookies/screen.html",
+      "styles": ["screens/cookies/screen.css"],
+      "notes": "screens/cookies/notes.md",
+      "status": "draft"
+    },
+    {
+      "id": "create",
+      "name": "Create request",
+      "group": "Overlays",
+      "entry": "screens/create/screen.html",
+      "styles": ["screens/create/screen.css"],
+      "notes": "screens/create/notes.md",
+      "status": "draft"
+    },
+    {
+      "id": "settings",
+      "name": "Settings",
+      "group": "Overlays",
+      "entry": "screens/settings/screen.html",
+      "styles": ["screens/settings/screen.css"],
+      "notes": "screens/settings/notes.md",
+      "status": "draft"
+    }
+  ]
+}

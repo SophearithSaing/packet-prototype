@@ -1,0 +1,36 @@
+[data-screen="create"] .dialog {
+  width: 552px;
+}
+[data-screen="create"] .types {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: var(--ds-surface);
+  padding: 3px;
+  border-radius: var(--ds-radius-lg);
+}
+[data-screen="create"] .packet .types button {
+  height: 32px;
+  color: var(--ds-muted);
+}
+[data-screen="create"] .packet .types [aria-pressed="true"] {
+  background: var(--ds-paper);
+  box-shadow: var(--ds-shadow-sm);
+  color: var(--ds-active);
+  font-weight: 600;
+}
+[data-screen="create"] .dialog .input {
+  height: 39px;
+}
+[data-screen="create"] .field .input .method {
+  color: var(--ds-success);
+  font-weight: 700;
+}
+[data-screen="create"] .input .rule {
+  margin: 0 3px;
+}
+[data-screen="create"] .fine {
+  margin-top: 3px;
+}
+[data-screen="create"] .fine .mono {
+  margin-left: 4px;
+}

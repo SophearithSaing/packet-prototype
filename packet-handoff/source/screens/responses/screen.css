@@ -1,0 +1,98 @@
+[data-screen="responses"] .responses {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+[data-screen="responses"] .packet .heading {
+  padding: 20px 24px 16px 18px;
+  gap: 12px;
+}
+[data-screen="responses"] .heading .icon {
+  color: var(--ds-text);
+}
+[data-screen="responses"] .heading h1 {
+  font: 630 21px/1.35 var(--ds-font-display);
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+[data-screen="responses"] .heading .action {
+  height: 36px;
+  font-size: 13px;
+  gap: 8px;
+}
+[data-screen="responses"] .request-name {
+  color: var(--ds-muted);
+}
+[data-screen="responses"] .packet .summary {
+  margin: 0 24px 20px;
+  padding: 0 16px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-canvas);
+  gap: 12px;
+  height: 52px;
+  font-size: 13px;
+}
+[data-screen="responses"] .summary .method {
+  font-size: 13px;
+}
+[data-screen="responses"] .summary .label {
+  color: var(--ds-muted);
+}
+[data-screen="responses"] .summary .payload {
+  color: var(--ds-active);
+  font-weight: 600;
+  gap: 6px;
+}
+[data-screen="responses"] .summary .row {
+  gap: 4px;
+  font-weight: 530;
+}
+[data-screen="responses"] .results {
+  color: var(--ds-success);
+}
+[data-screen="responses"] .rejected {
+  color: var(--ds-error);
+}
+[data-screen="responses"] .columns {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid var(--ds-border);
+}
+[data-screen="responses"] .target {
+  padding: 16px 18px 0 24px;
+}
+[data-screen="responses"] .target h2 {
+  font-size: 16px;
+  margin: 0;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+}
+[data-screen="responses"] .target .dot {
+  width: 9px;
+  height: 9px;
+  margin-right: 2px;
+}
+[data-screen="responses"] .target .host {
+  color: var(--ds-muted);
+  font-size: 12.5px;
+  margin: 4px 0 14px;
+}
+[data-screen="responses"] .target .metrics {
+  margin-left: 6px;
+}
+[data-screen="responses"] .packet .tools {
+  padding: 0 18px 0 24px;
+  gap: 12px;
+}
+[data-screen="responses"] .packet .tools .tabs {
+  gap: 20px;
+}
+[data-screen="responses"] .packet .editor {
+  font-size: 13.5px;
+  line-height: 23px;
+}
+[data-screen="responses"] .packet .editor .indent {
+  height: 23px;
+}

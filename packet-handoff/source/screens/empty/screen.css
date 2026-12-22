@@ -1,0 +1,45 @@
+[data-screen="empty"] .start {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding-bottom: 54px;
+}
+[data-screen="empty"] .welcome {
+  text-align: center;
+  width: 324px;
+}
+[data-screen="empty"] .welcome img {
+  width: 54px;
+  height: 54px;
+}
+[data-screen="empty"] .welcome h1 {
+  font-size: 24px;
+  font-weight: 630;
+  letter-spacing: -0.035em;
+  margin: 16px 0 6px;
+}
+[data-screen="empty"] .welcome p {
+  color: var(--ds-muted);
+  margin: 0 0 24px;
+}
+[data-screen="empty"] .welcome .primary {
+  height: 40px;
+}
+[data-screen="empty"] .welcome .primary kbd {
+  font-size: 12px;
+}
+[data-screen="empty"] .starts {
+  border-top: 1px solid var(--ds-border);
+  margin-top: 32px;
+  padding: 14px 6px 0;
+}
+[data-screen="empty"] .welcome .starts button {
+  width: 100%;
+  gap: 12px;
+  height: 42px;
+  color: var(--ds-text);
+  justify-content: flex-start;
+}
+[data-screen="empty"] .starts i {
+  color: var(--ds-muted);
+}

@@ -1,0 +1,30 @@
+[data-screen="environments"] .dialog {
+  width: 920px;
+}
+[data-screen="environments"] .dialog .rail {
+  padding-top: 26px;
+}
+[data-screen="environments"] .variable-title {
+  margin-bottom: 10px;
+}
+[data-screen="environments"] .variables > div {
+  grid-template-columns: 142px 1fr 92px 26px;
+}
+[data-screen="environments"] .variables > div:not(.caption) {
+  height: 46px;
+}
+[data-screen="environments"] .variables > div > button:not(.icon) {
+  justify-content: flex-start;
+  gap: 5px;
+}
+[data-screen="environments"] .variables > div > .mono:first-child {
+  color: var(--ds-key);
+  font-weight: 550;
+}
+[data-screen="environments"] .variables .editing {
+  border: 1px solid var(--ds-focus);
+  padding: 6px 8px;
+  margin: 0 -9px;
+  background: var(--ds-line);
+  border-radius: var(--ds-radius-sm);
+}

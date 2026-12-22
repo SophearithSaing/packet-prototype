@@ -1,0 +1,202 @@
+[data-design-project="packet"] .stage {
+  position: relative;
+  height: 100%;
+}
+[data-design-project="packet"] .packet.shade {
+  position: absolute;
+  inset: 0;
+  background: var(--ds-scrim);
+  align-items: center;
+  justify-content: center;
+}
+[data-design-project="packet"] .packet .dialog {
+  border-radius: var(--ds-radius-dialog);
+  box-shadow: var(--ds-shadow-dialog);
+  background: var(--ds-paper);
+  overflow: hidden;
+  font-size: 13px;
+}
+[data-design-project="packet"] .dialog .titlebar {
+  padding: 0 var(--ds-space-5) 0 var(--ds-space-6);
+  height: 64px;
+  gap: var(--ds-space-3);
+  border-bottom: 1px solid var(--ds-border);
+}
+[data-design-project="packet"] .dialog h1 {
+  margin: 0;
+  font: 630 18px/1.4 var(--ds-font-display);
+  letter-spacing: -0.025em;
+}
+[data-design-project="packet"] .packet .subhead {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+}
+[data-design-project="packet"] .packet .muted {
+  color: var(--ds-muted);
+}
+[data-design-project="packet"] .packet .fine {
+  color: var(--ds-muted);
+  font-size: 12px;
+}
+[data-design-project="packet"] .packet .positive {
+  color: var(--ds-success);
+}
+[data-design-project="packet"] .packet .danger {
+  color: var(--ds-error);
+}
+[data-design-project="packet"] .packet .link {
+  color: var(--ds-active);
+  font-weight: 570;
+  gap: 5px;
+}
+[data-design-project="packet"] .packet .ring {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 2px;
+}
+[data-design-project="packet"] .packet .caret {
+  height: 1.3em;
+  border-left: 2px solid var(--ds-focus);
+  display: inline-block;
+  vertical-align: middle;
+}
+[data-design-project="packet"] .packet .caption {
+  color: var(--ds-muted);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 570;
+}
+[data-design-project="packet"] .packet .form {
+  display: flex;
+  flex-direction: column;
+  padding: var(--ds-space-6);
+  gap: var(--ds-space-5);
+  font-size: 13px;
+}
+[data-design-project="packet"] .packet .field {
+  display: grid;
+  gap: 7px;
+  align-content: start;
+}
+[data-design-project="packet"] .packet .label {
+  font-weight: 570;
+}
+[data-design-project="packet"] .packet .pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--ds-space-4);
+}
+[data-design-project="packet"] .packet .input {
+  display: flex;
+  height: 36px;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  padding: 0 var(--ds-space-3);
+  gap: var(--ds-space-2);
+  background: var(--ds-paper);
+  border: 1px solid var(--ds-outline);
+  border-radius: var(--ds-radius-lg);
+  box-shadow: var(--ds-shadow-sm);
+  font-size: 13px;
+  font-weight: 450;
+}
+[data-design-project="packet"] .input i {
+  color: var(--ds-muted);
+}
+[data-design-project="packet"] .packet .input.focused {
+  border-color: var(--ds-focus);
+  box-shadow: 0 0 0 3px var(--ds-accent-soft);
+}
+[data-design-project="packet"] .packet .compact,
+[data-design-project="packet"] .dialog .action {
+  height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
+  gap: 7px;
+}
+[data-design-project="packet"] .dialog .bar {
+  padding: 0 var(--ds-space-6);
+  height: 66px;
+  background: var(--ds-canvas);
+  border-top: 1px solid var(--ds-border);
+  gap: var(--ds-space-3);
+}
+[data-design-project="packet"] .packet .check {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border: 1px solid var(--ds-outline);
+  border-radius: var(--ds-radius-sm);
+  align-items: center;
+  justify-content: center;
+  background: var(--ds-paper);
+}
+[data-design-project="packet"] .packet .check.on {
+  background: var(--ds-focus);
+  color: var(--ds-paper);
+  border-color: var(--ds-focus);
+}
+[data-design-project="packet"] .packet .sheet {
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg);
+  overflow: hidden;
+}
+[data-design-project="packet"] .packet .sheet > div {
+  display: grid;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 var(--ds-space-3);
+  gap: var(--ds-space-3);
+}
+[data-design-project="packet"] .packet .sheet > div + div {
+  border-top: 1px solid var(--ds-guide);
+}
+[data-design-project="packet"] .packet .sheet > .caption {
+  background: var(--ds-canvas);
+  min-height: 34px;
+}
+[data-design-project="packet"] .packet .sheet .mono {
+  font-size: 12.5px;
+}
+[data-design-project="packet"] .packet .manager {
+  display: grid;
+  grid-template-columns: 212px 1fr;
+}
+[data-design-project="packet"] .packet .rail {
+  padding: var(--ds-space-4) var(--ds-space-3);
+  background: var(--ds-canvas);
+  border-right: 1px solid var(--ds-border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-1);
+}
+[data-design-project="packet"] .rail .caption {
+  padding: 0 var(--ds-space-3);
+  margin-bottom: var(--ds-space-2);
+}
+[data-design-project="packet"] .packet .rail > button {
+  min-height: 36px;
+  justify-content: flex-start;
+  padding: 0 var(--ds-space-3);
+  color: var(--ds-text);
+  gap: 10px;
+  border-radius: var(--ds-radius-md);
+}
+[data-design-project="packet"] .packet .rail > button.selected {
+  background: var(--ds-accent-soft);
+  color: var(--ds-active);
+  font-weight: 600;
+}
+[data-design-project="packet"] .packet .rail > .new {
+  margin-top: auto;
+  color: var(--ds-active);
+}
+[data-design-project="packet"] .packet .inset {
+  background: var(--ds-canvas);
+  border-radius: var(--ds-radius-lg);
+  padding: var(--ds-space-3) var(--ds-space-4);
+  color: var(--ds-text);
+}

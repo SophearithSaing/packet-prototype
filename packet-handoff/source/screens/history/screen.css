@@ -1,0 +1,70 @@
+[data-screen="history"] .packet .workspace {
+  grid-template-columns: 318px 1fr;
+}
+[data-screen="history"] .explorer .tabs {
+  justify-content: flex-start;
+  gap: 30px;
+}
+[data-screen="history"] .timeline {
+  padding: 0 12px;
+}
+[data-screen="history"] .timeline .caption {
+  margin: 12px 10px 6px;
+}
+[data-screen="history"] .packet .timeline button {
+  display: grid;
+  width: 100%;
+  justify-content: stretch;
+  padding: 10px 12px;
+  gap: 5px;
+  border-radius: var(--ds-radius-lg);
+  color: var(--ds-ink);
+}
+[data-screen="history"] .packet .timeline [aria-current] {
+  background: var(--ds-accent-soft);
+  color: var(--ds-active);
+}
+[data-screen="history"] .timeline .row {
+  font-weight: 580;
+}
+[data-screen="history"] .timeline .fine {
+  font-weight: 440;
+  color: var(--ds-text);
+}
+[data-screen="history"] .timeline .row .positive,
+[data-screen="history"] .timeline .row .danger {
+  font: 630 12px/1.5 var(--ds-font-mono);
+}
+[data-screen="history"] .packet .clear {
+  margin: auto 0 0;
+  padding: 0 20px;
+  height: 48px;
+  border-top: 1px solid var(--ds-border);
+  color: var(--ds-muted);
+  justify-content: flex-start;
+}
+[data-screen="history"] .snapshot {
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--ds-border);
+}
+[data-screen="history"] .snapshot h1 {
+  font-size: 21px;
+  font-weight: 630;
+  letter-spacing: -0.035em;
+  margin: 0 8px 0 2px;
+}
+[data-screen="history"] .snapshot .inset {
+  margin-top: 16px;
+  font-size: 13px;
+  height: 44px;
+}
+[data-screen="history"] .snapshot .method {
+  margin-right: 6px;
+}
+[data-screen="history"] .payload-tag {
+  padding: 3px 8px;
+  font-size: 12px;
+  color: var(--ds-text);
+  background: var(--ds-surface);
+  border-radius: var(--ds-radius-md);
+}

@@ -1,0 +1,30 @@
+[data-screen="cookies"] .dialog {
+  width: 832px;
+}
+[data-screen="cookies"] .dialog .manager {
+  grid-template-columns: 248px 1fr;
+}
+[data-screen="cookies"] .dialog .rail .caption {
+  padding: 0 6px;
+  margin: 16px 0 4px;
+  gap: 4px;
+}
+[data-screen="cookies"] .dialog .rail > button:not(.new) {
+  padding-left: 26px;
+}
+[data-screen="cookies"] .dialog .rail .mono {
+  font-size: 12px;
+}
+[data-screen="cookies"] .dialog .form {
+  gap: var(--ds-space-4);
+}
+[data-screen="cookies"] .dialog .pair {
+  grid-template-columns: 1.25fr 1fr;
+}
+[data-screen="cookies"] .dialog .flags {
+  gap: 28px;
+}
+[data-screen="cookies"] .dialog .positive {
+  font-size: 12px;
+  gap: 5px;
+}

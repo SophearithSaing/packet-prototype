@@ -1,0 +1,288 @@
+<div class="packet">
+  <header class="topbar">
+    <div class="row signature">
+      <img src="../../design-system/brand/mark.svg" alt="" />Packet
+      <span class="rule"></span>
+      <button class="icon" aria-label="Toggle sidebar">
+        <i aria-hidden="true" class="large">&#xe9e2;</i>
+      </button>
+    </div>
+    <button class="command">
+      <i aria-hidden="true">&#xef7a;</i>Search or run a command<kbd class="push"
+        >⌘ K</kbd
+      >
+    </button>
+    <div class="row utilities push">
+      <button><i aria-hidden="true">&#xeaac;</i>Cookies</button>
+      <button class="environment">
+        <span class="dot"></span>Development<i aria-hidden="true" class="small"
+          >&#xe5cf;</i
+        >
+      </button>
+      <span class="rule"></span>
+      <button class="icon" aria-label="Settings">
+        <i aria-hidden="true" class="large">&#xe8b8;</i>
+      </button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="pane explorer">
+      <nav class="tabs" aria-label="Browse requests">
+        <button><i aria-hidden="true">&#xe2c8;</i>Collections</button>
+        <button class="chosen">
+          <i aria-hidden="true">&#xe8b3;</i>History
+        </button>
+      </nav>
+      <div class="row filter">
+        <button class="command">
+          <i aria-hidden="true" class="small">&#xef7a;</i>Filter history<kbd
+            class="push"
+            >/</kbd
+          >
+        </button>
+        <button
+          class="icon"
+          aria-label="Filter by status, method or environment"
+        >
+          <i aria-hidden="true">&#xe152;</i>
+        </button>
+      </div>
+      <div class="timeline">
+        <div class="caption">Today</div>
+        <button>
+          <span class="row"
+            ><span class="method">POST</span>Preview order<span
+              class="push fine"
+              >10:45</span
+            ></span
+          >
+          <span class="row fine"
+            ><span class="dot"></span>Development · With coupon<span
+              class="push positive"
+              >200</span
+            ></span
+          >
+        </button>
+        <button aria-current="true">
+          <span class="row"
+            ><span class="method">POST</span>Preview order<span
+              class="push fine"
+              >10:42</span
+            ></span
+          >
+          <span class="row fine"
+            ><span class="dot"></span>Development · Empty cart<span
+              class="push danger"
+              >422</span
+            ></span
+          >
+        </button>
+        <button>
+          <span class="row"
+            ><span class="method">POST</span>Preview order<span
+              class="push fine"
+              >10:39</span
+            ></span
+          >
+          <span class="row fine"
+            ><span class="dot staging"></span>Staging · Standard<span
+              class="push positive"
+              >200</span
+            ></span
+          >
+        </button>
+        <button>
+          <span class="row"
+            ><span class="method get">GET</span>List orders<span
+              class="push fine"
+              >10:35</span
+            ></span
+          >
+          <span class="row fine"
+            ><span class="dot staging"></span>Staging<span class="push positive"
+              >200</span
+            ></span
+          >
+        </button>
+        <button>
+          <span class="row"
+            ><span class="method get">GET</span>Get product<span
+              class="push fine"
+              >09:58</span
+            ></span
+          >
+          <span class="row fine"
+            ><span class="dot production"></span>Production<span
+              class="push positive"
+              >200</span
+            ></span
+          >
+        </button>
+        <div class="caption">Yesterday</div>
+        <button>
+          <span class="row"
+            ><span class="method">POST</span>Create order<span class="push fine"
+              >16:21</span
+            ></span
+          >
+          <span class="row fine"
+            ><span class="dot"></span>Development · Standard<span
+              class="push positive"
+              >201</span
+            ></span
+          >
+        </button>
+        <button>
+          <span class="row"
+            ><span class="method patch">PATCH</span>Update order<span
+              class="push fine"
+              >15:50</span
+            ></span
+          >
+          <span class="row fine"
+            ><span class="dot staging"></span>Staging · New address<span
+              class="push positive"
+              >200</span
+            ></span
+          >
+        </button>
+        <button>
+          <span class="row"
+            ><span class="method get">GET</span>Get order<span class="push fine"
+              >15:46</span
+            ></span
+          >
+          <span class="row fine"
+            ><span class="dot staging"></span>Staging<span class="push danger"
+              >404</span
+            ></span
+          >
+        </button>
+      </div>
+      <button class="clear">
+        <i class="small" aria-hidden="true">&#xe92e;</i>Clear history…
+      </button>
+    </aside>
+    <div class="pane" role="main">
+      <div class="snapshot">
+        <div class="row">
+          <button class="icon" aria-label="Back to editor">
+            <i aria-hidden="true" class="large">&#xe5c4;</i>
+          </button>
+          <h1>Preview order</h1>
+          <span class="row fine"
+            ><i class="small" aria-hidden="true">&#xefd6;</i>Today at
+            10:42</span
+          >
+          <button class="icon push" aria-label="Delete history entry">
+            <i aria-hidden="true">&#xe92e;</i>
+          </button>
+          <button class="action primary compact">
+            Open as new request<kbd><i aria-hidden="true">&#xe31b;</i></kbd>
+          </button>
+        </div>
+        <div class="row inset">
+          <span class="method">POST</span>
+          <span class="mono"
+            >https://dev.api.store.example/v1/orders/preview</span
+          >
+          <button class="icon" aria-label="Copy URL">
+            <i class="small" aria-hidden="true">&#xe14d;</i>
+          </button>
+          <span class="dot push"></span>Development
+        </div>
+      </div>
+      <div class="split">
+        <section class="pane" aria-label="Saved request">
+          <div class="row pane-head">
+            <h2>Request</h2>
+            <span class="payload-tag">Empty cart</span>
+            <span class="row fine push"
+              ><i class="small" aria-hidden="true">&#xe899;</i>Read only</span
+            >
+          </div>
+          <div class="row tools">
+            <div class="tabs">
+              <button class="chosen">Body</button
+              ><button>Headers<span class="count">3</span></button>
+            </div>
+            <button class="icon push" aria-label="Find in request">
+              <i aria-hidden="true">&#xef7a;</i>
+            </button>
+            <button class="icon" aria-label="Copy request">
+              <i aria-hidden="true">&#xe14d;</i>
+            </button>
+          </div>
+          <div class="editor" aria-label="Empty cart JSON">
+            <div>{</div>
+            <div><b>"customer_id"</b>: <span>"cus_4821"</span>,</div>
+            <div><b>"currency"</b>: <span>"USD"</span>,</div>
+            <div><b>"items"</b>: [],</div>
+            <div><b>"shipping"</b>: {</div>
+            <div>
+              <s class="indent"></s><b>"country"</b>: <span>"US"</span>,
+            </div>
+            <div>
+              <s class="indent"></s><b>"express"</b>: <strong>false</strong>
+            </div>
+            <div>}</div>
+            <div>}</div>
+          </div>
+          <div class="row metadata">
+            <span class="mono">application/json</span>
+          </div>
+        </section>
+        <section class="pane" aria-label="Saved response">
+          <div class="row pane-head">
+            <h2>Response</h2>
+            <span class="status failure">422 Unprocessable Content</span>
+            <span class="row metrics push"
+              >112 ms<span class="rule"></span>158 B</span
+            >
+          </div>
+          <div class="row tools">
+            <div class="tabs">
+              <button class="chosen">Body</button
+              ><button>Headers<span class="count">6</span></button
+              ><button>Cookies<span class="count">0</span></button>
+            </div>
+            <button class="icon push" aria-label="Find in response">
+              <i aria-hidden="true">&#xef7a;</i>
+            </button>
+            <button class="icon" aria-label="Copy response">
+              <i aria-hidden="true">&#xe14d;</i>
+            </button>
+          </div>
+          <div class="editor" aria-label="Validation error">
+            <div>{</div>
+            <div><b>"status"</b>: <span>"error"</span>,</div>
+            <div><b>"error"</b>: {</div>
+            <div>
+              <s class="indent"></s><b>"code"</b>: <span>"empty_cart"</span>,
+            </div>
+            <div>
+              <s class="indent"></s><b>"message"</b>:
+              <span>"Add at least one item."</span>,
+            </div>
+            <div>
+              <s class="indent"></s><b>"field"</b>: <span>"items"</span>,
+            </div>
+            <div><s class="indent"></s><b>"value"</b>: []</div>
+            <div>}</div>
+            <div>}</div>
+          </div>
+          <div class="row metadata">
+            <span class="mono">application/json</span>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+  <footer class="row foot">
+    <button><i aria-hidden="true">&#xe312;</i>Shortcuts<kbd>⌘ /</kbd></button>
+    <span class="row push">Filter history<kbd>/</kbd></span>
+    <span class="row">Open as new request<kbd>Enter</kbd></span>
+    <span class="row">Back to editor<kbd>Esc</kbd></span>
+  </footer>
+</div>

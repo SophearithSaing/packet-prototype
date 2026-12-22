@@ -1,0 +1,54 @@
+[data-screen="palette"] .packet.shade {
+  justify-content: flex-start;
+  padding-top: 132px;
+}
+[data-screen="palette"] .dialog {
+  width: 654px;
+}
+[data-screen="palette"] .packet .query {
+  height: 62px;
+  gap: 12px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--ds-border);
+  font-size: 16px;
+  color: var(--ds-muted);
+}
+[data-screen="palette"] .query .caret {
+  margin-right: 2px;
+  vertical-align: -4px;
+}
+[data-screen="palette"] .suggestions {
+  padding: 0 10px 10px;
+}
+[data-screen="palette"] .suggestions .caption {
+  padding: 14px 13px 6px;
+}
+[data-screen="palette"] .packet .suggestions button {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 0 12px;
+  gap: 12px;
+  font-size: 14px;
+  height: 40px;
+  border-radius: var(--ds-radius-lg);
+}
+[data-screen="palette"] .suggestions .method {
+  text-align: left;
+  width: 38px;
+}
+[data-screen="palette"] .suggestions button > i {
+  color: var(--ds-muted);
+}
+[data-screen="palette"] .packet .suggestions .highlight {
+  color: var(--ds-active);
+  background: var(--ds-accent-soft);
+  font-weight: 600;
+}
+[data-screen="palette"] .suggestions .highlight > i {
+  color: var(--ds-active);
+}
+[data-screen="palette"] .dialog .row.bar {
+  height: 46px;
+  padding: 0 20px;
+  gap: 20px;
+}

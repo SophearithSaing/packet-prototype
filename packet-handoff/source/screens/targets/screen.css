@@ -1,0 +1,46 @@
+[data-screen="targets"] .dialog {
+  width: 686px;
+}
+[data-screen="targets"] .packet .destination {
+  gap: 12px;
+}
+[data-screen="targets"] .destination .method {
+  font-size: 13px;
+}
+[data-screen="targets"] .destination .rule {
+  margin: 0 4px;
+}
+[data-screen="targets"] .pick-title {
+  margin-bottom: 9px;
+}
+[data-screen="targets"] .packet .pick-list button {
+  display: grid;
+  grid-template-columns: 24px 8px 116px 1fr auto;
+  gap: 10px;
+  text-align: left;
+  height: 52px;
+  padding: 0 16px;
+  width: 100%;
+  font-weight: 570;
+}
+[data-screen="targets"] .pick-list button + button {
+  border-top: 1px solid var(--ds-guide);
+}
+[data-screen="targets"] .pick-list .mono {
+  font-weight: 420;
+}
+[data-screen="targets"] .scope-note {
+  margin-top: 10px;
+}
+[data-screen="targets"] .packet .caution {
+  padding: 14px 16px;
+  background: var(--ds-warning-soft);
+  color: var(--ds-warning);
+  border-radius: var(--ds-radius-lg);
+  gap: 12px;
+  align-items: flex-start;
+  line-height: 21px;
+}
+[data-screen="targets"] .caution .label {
+  font-weight: 650;
+}

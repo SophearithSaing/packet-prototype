@@ -1,0 +1,394 @@
+<div class="stage">
+  <div class="packet" aria-hidden="true" inert>
+    <header class="topbar">
+      <div class="row signature">
+        <img src="../../design-system/brand/mark.svg" alt="" />Packet
+        <span class="rule"></span>
+        <button class="icon" aria-label="Toggle sidebar">
+          <i aria-hidden="true" class="large">&#xe9e2;</i>
+        </button>
+      </div>
+      <button class="command">
+        <i aria-hidden="true">&#xef7a;</i>Search or run a command<kbd
+          class="push"
+          >⌘ K</kbd
+        >
+      </button>
+      <div class="row utilities push">
+        <button><i aria-hidden="true">&#xeaac;</i>Cookies</button>
+        <button class="environment">
+          <span class="dot"></span>Development<i
+            aria-hidden="true"
+            class="small"
+            >&#xe5cf;</i
+          >
+        </button>
+        <span class="rule"></span>
+        <button class="icon" aria-label="Settings">
+          <i aria-hidden="true" class="large">&#xe8b8;</i>
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="pane explorer">
+        <nav class="tabs" aria-label="Browse requests">
+          <button class="chosen">
+            <i aria-hidden="true">&#xe2c8;</i>Collections
+          </button>
+          <button><i aria-hidden="true">&#xe8b3;</i>History</button>
+        </nav>
+        <div class="row filter">
+          <button class="command">
+            <i aria-hidden="true" class="small">&#xef7a;</i>Filter requests<kbd
+              class="push"
+              >/</kbd
+            >
+          </button>
+          <button class="icon" aria-label="New collection, folder or request">
+            <i aria-hidden="true" class="large">&#xe145;</i>
+          </button>
+        </div>
+        <div class="tree">
+          <button>
+            <i aria-hidden="true">&#xe5cf;</i
+            ><i aria-hidden="true">&#xe2c8;</i>Storefront API
+          </button>
+          <div class="branch">
+            <button>
+              <i aria-hidden="true">&#xe5cc;</i
+              ><i aria-hidden="true">&#xe2c7;</i>Auth
+            </button>
+            <button>
+              <i aria-hidden="true">&#xe5cc;</i
+              ><i aria-hidden="true">&#xe2c7;</i>Products
+            </button>
+            <button>
+              <i aria-hidden="true">&#xe5cf;</i
+              ><i aria-hidden="true">&#xe2c8;</i>Orders
+            </button>
+            <div class="requests">
+              <button><span class="method get">GET</span>List orders</button>
+              <button class="selected" aria-current="page">
+                <span class="method">POST</span>Preview order<i
+                  class="push"
+                  aria-hidden="true"
+                  >&#xe5d3;</i
+                >
+              </button>
+              <button><span class="method">POST</span>Create order</button>
+              <button><span class="method get">GET</span>Get order</button>
+              <button>
+                <span class="method patch">PATCH</span>Update order
+              </button>
+              <button>
+                <span class="method delete">DEL</span>Cancel order
+              </button>
+            </div>
+            <button>
+              <i aria-hidden="true">&#xe5cc;</i
+              ><i aria-hidden="true">&#xe2c7;</i>Customers
+            </button>
+            <button>
+              <i aria-hidden="true">&#xe5cc;</i
+              ><i aria-hidden="true">&#xe2c7;</i>Webhooks
+            </button>
+          </div>
+          <button>
+            <i aria-hidden="true">&#xe5cc;</i
+            ><i aria-hidden="true">&#xe2c7;</i>Payments API
+          </button>
+          <button>
+            <i aria-hidden="true">&#xe5cc;</i
+            ><i aria-hidden="true">&#xe2c7;</i>Internal tools
+          </button>
+        </div>
+        <div class="environments">
+          <div class="row">
+            <i aria-hidden="true">&#xe53b;</i>Environments<button
+              class="icon push"
+              aria-label="Add environment"
+            >
+              <i aria-hidden="true">&#xe145;</i>
+            </button>
+          </div>
+          <button>
+            <span class="dot"></span>Development<i
+              class="push"
+              aria-hidden="true"
+              >&#xe668;</i
+            >
+          </button>
+          <button><span class="dot staging"></span>Staging</button>
+          <button><span class="dot production"></span>Production</button>
+        </div>
+      </aside>
+      <div class="pane" role="main">
+        <nav class="row open-tabs" aria-label="Open requests">
+          <button><span class="method get">GET</span>List orders</button>
+          <button class="current" aria-current="page">
+            <span class="method">POST</span>Preview order<i
+              class="small"
+              aria-hidden="true"
+              >&#xe5cd;</i
+            >
+          </button>
+          <button><span class="method get">GET</span>Get product</button>
+          <button class="icon" aria-label="New request">
+            <i aria-hidden="true" class="large">&#xe145;</i>
+          </button>
+          <button class="icon push" aria-label="Change pane layout">
+            <i aria-hidden="true">&#xe949;</i>
+          </button>
+          <button class="icon" aria-label="More request actions">
+            <i aria-hidden="true" class="large">&#xe5d3;</i>
+          </button>
+        </nav>
+        <div class="row address">
+          <div class="row endpoint">
+            <button class="method">
+              POST<i aria-hidden="true">&#xe5cf;</i>
+            </button>
+            <span class="rule"></span>
+            <div class="mono">
+              <span class="variable">{{base_url}}</span>/v1/orders/preview
+            </div>
+            <button class="icon push" aria-label="Save request">
+              <i aria-hidden="true">&#xe161;</i>
+            </button>
+          </div>
+          <button class="action" aria-label="Send to multiple environments">
+            <i aria-hidden="true">&#xe53b;</i>Send to multiple…
+          </button>
+          <button class="action primary">
+            Send<kbd>⌘<i aria-hidden="true" class="small">&#xe31b;</i></kbd>
+          </button>
+        </div>
+        <div class="split">
+          <section class="pane" aria-label="Request">
+            <div class="row pane-head">
+              <div class="tabs">
+                <button>Params</button>
+                <button>Headers<span class="count">3</span></button>
+                <button>
+                  Auth<i aria-hidden="true" class="small">&#xe899;</i>
+                </button>
+                <button class="chosen">Body</button>
+              </div>
+              <button class="icon push" aria-label="Generate code">
+                <i aria-hidden="true" class="large">&#xe86f;</i>
+              </button>
+            </div>
+            <div class="row tools">
+              <div class="row payloads" aria-label="Payload tabs">
+                <button>Standard</button>
+                <button class="active" aria-pressed="true">With coupon</button>
+                <button>Empty cart</button>
+                <button class="icon" aria-label="New payload">
+                  <i aria-hidden="true">&#xe145;</i>
+                </button>
+              </div>
+              <button class="format push">
+                JSON<i aria-hidden="true" class="small">&#xe5cf;</i>
+              </button>
+              <span class="rule"></span>
+              <button class="icon" aria-label="More payload actions">
+                <i aria-hidden="true">&#xe5d3;</i>
+              </button>
+            </div>
+            <div class="editor" aria-label="With coupon, JSON request body">
+              <div>{</div>
+              <div><b>"customer_id"</b>: <span>"cus_4821"</span>,</div>
+              <div><b>"currency"</b>: <span>"USD"</span>,</div>
+              <div><b>"items"</b>: [</div>
+              <div><s class="indent"></s>{</div>
+              <div>
+                <s class="indent"></s><s class="indent"></s><b>"sku"</b>:
+                <span>"TS-BLK-M"</span>,
+              </div>
+              <div>
+                <s class="indent"></s><s class="indent"></s><b>"quantity"</b>:
+                <em>2</em>
+              </div>
+              <div><s class="indent"></s>},</div>
+              <div><s class="indent"></s>{</div>
+              <div>
+                <s class="indent"></s><s class="indent"></s><b>"sku"</b>:
+                <span>"HD-GRY-L"</span>,
+              </div>
+              <div>
+                <s class="indent"></s><s class="indent"></s><b>"quantity"</b>:
+                <em>1</em>
+              </div>
+              <div><s class="indent"></s>}</div>
+              <div>],</div>
+              <div><b>"coupon"</b>: <span>"SAVE20"</span>,</div>
+              <div><b>"shipping"</b>: {</div>
+              <div>
+                <s class="indent"></s><b>"country"</b>: <span>"US"</span>,
+              </div>
+              <div>
+                <s class="indent"></s><b>"express"</b>: <strong>false</strong>
+              </div>
+              <div>}</div>
+              <div>}</div>
+            </div>
+            <div class="row metadata">
+              <i aria-hidden="true" class="small">&#xf0be;</i>Valid JSON
+              <span class="push">Ln 14, Col 20</span><span class="rule"></span>
+              <button>
+                <i aria-hidden="true" class="small">&#xead3;</i>Format
+              </button>
+            </div>
+          </section>
+          <section class="pane" aria-label="Response">
+            <div class="row pane-head">
+              <h2>Response</h2>
+              <span class="status">200 OK</span>
+              <span class="metrics row push"
+                >184 ms<span class="rule"></span>386 B</span
+              >
+              <button class="icon" aria-label="Expand response">
+                <i aria-hidden="true">&#xf1ce;</i>
+              </button>
+            </div>
+            <div class="row tools">
+              <div class="tabs">
+                <button class="chosen">Body</button>
+                <button>Headers<span class="count">8</span></button>
+                <button>Cookies<span class="count">1</span></button>
+              </div>
+              <button class="format push">
+                Pretty<i aria-hidden="true" class="small">&#xe5cf;</i>
+              </button>
+              <span class="rule"></span>
+              <button class="icon" aria-label="Find in response">
+                <i aria-hidden="true">&#xef7a;</i>
+              </button>
+              <button class="icon" aria-label="Copy response">
+                <i aria-hidden="true">&#xe14d;</i>
+              </button>
+            </div>
+            <div class="editor" aria-label="Formatted JSON response">
+              <div>{</div>
+              <div><b>"status"</b>: <span>"success"</span>,</div>
+              <div><b>"data"</b>: {</div>
+              <div>
+                <s class="indent"></s><b>"customer_id"</b>:
+                <span>"cus_4821"</span>,
+              </div>
+              <div>
+                <s class="indent"></s><b>"currency"</b>: <span>"USD"</span>,
+              </div>
+              <div><s class="indent"></s><b>"item_count"</b>: <em>3</em>,</div>
+              <div>
+                <s class="indent"></s><b>"subtotal"</b>: <em>150.00</em>,
+              </div>
+              <div><s class="indent"></s><b>"discount"</b>: {</div>
+              <div>
+                <s class="indent"></s><s class="indent"></s><b>"code"</b>:
+                <span>"SAVE20"</span>,
+              </div>
+              <div>
+                <s class="indent"></s><s class="indent"></s><b>"amount"</b>:
+                <em>30.00</em>
+              </div>
+              <div><s class="indent"></s>},</div>
+              <div><s class="indent"></s><b>"shipping"</b>: <em>5.00</em>,</div>
+              <div><s class="indent"></s><b>"total"</b>: <em>125.00</em>,</div>
+              <div>
+                <s class="indent"></s><b>"available"</b>: <strong>true</strong>,
+              </div>
+              <div>
+                <s class="indent"></s><b>"delivery_days"</b>: <em>4</em>
+              </div>
+              <div>},</div>
+              <div><b>"warnings"</b>: []</div>
+              <div>}</div>
+            </div>
+            <div class="row metadata">
+              <span class="mono">application/json</span>
+              <button class="push">
+                <i aria-hidden="true" class="small">&#xe25b;</i>Wrap lines
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+    <footer class="row foot">
+      <button><i aria-hidden="true">&#xe312;</i>Shortcuts<kbd>⌘ /</kbd></button>
+      <span class="row push">New request<kbd>⌘ N</kbd></span>
+      <span class="row">Switch payload<kbd>⌥ 1–9</kbd></span>
+      <span class="row"
+        >Send to multiple environments<kbd
+          >⇧ ⌘ <i class="small" aria-hidden="true">&#xe31b;</i></kbd
+        ></span
+      >
+    </footer>
+  </div>
+
+  <div class="packet shade">
+    <div class="dialog" role="dialog" aria-modal="true" aria-label="Create new">
+      <div class="row titlebar">
+        <h1>Create new</h1>
+        <button class="icon push" aria-label="Close">
+          <i aria-hidden="true" class="large">&#xe5cd;</i>
+        </button>
+      </div>
+      <div class="form">
+        <div class="types">
+          <button aria-pressed="true">
+            <i aria-hidden="true">&#xe86f;</i>Request
+          </button>
+          <button><i aria-hidden="true">&#xf500;</i>Collection</button>
+          <button><i aria-hidden="true">&#xe2c7;</i>Folder</button>
+        </div>
+        <div class="field">
+          <span class="label">Request name</span>
+          <div class="input focused" role="textbox" aria-label="Request name">
+            <span>Get order items<span class="caret"></span></span>
+          </div>
+        </div>
+        <div class="field">
+          <span class="label">Save in</span>
+          <button class="input">
+            <i aria-hidden="true">&#xe2c8;</i>Storefront API<i
+              class="small"
+              aria-hidden="true"
+              >&#xe5cc;</i
+            >Orders<i class="small push" aria-hidden="true">&#xe5cf;</i>
+          </button>
+        </div>
+        <div class="field">
+          <span class="label">Endpoint</span>
+          <div class="input">
+            <button class="method get">
+              GET<i aria-hidden="true" class="small">&#xe5cf;</i>
+            </button>
+            <span class="rule"></span>
+            <div class="mono" role="textbox" aria-label="URL">
+              <span class="variable">{{base_url}}</span>/v1/orders/<span
+                class="variable"
+                >{{order_id}}</span
+              >/items
+            </div>
+          </div>
+          <div class="row fine">
+            <span class="dot"></span>Development<span class="mono"
+              >dev.api.store.example</span
+            >
+          </div>
+        </div>
+      </div>
+      <div class="row bar">
+        <button class="action push">Cancel</button>
+        <button class="action primary">
+          Create request<kbd
+            >⌘<i class="small" aria-hidden="true">&#xe31b;</i></kbd
+          >
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

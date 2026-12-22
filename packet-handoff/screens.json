@@ -1,0 +1,198 @@
+{
+  "project": "Packet",
+  "description": "A keyboard-first desktop HTTP client. Keep multiple payloads on one request and send a payload to several environments at once.",
+  "status": "draft",
+  "pixelRatio": 3,
+  "colors": "design-system/colors.png",
+  "specifications": "design-system/specification.json",
+  "defaultMode": "light",
+  "modes": {
+    "light": {
+      "colors": "design-system/colors-light.png",
+      "components": "design-system/components-light.png",
+      "brand": "design-system/brand-light.png"
+    }
+  },
+  "screens": [
+    {
+      "id": "request",
+      "name": "Request editor",
+      "group": "HTTP client",
+      "status": "draft",
+      "image": "images/01-request.png",
+      "width": 4320,
+      "height": 2700,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "source": "source/screens/request/screen.html",
+      "notes": "source/screens/request/notes.md"
+    },
+    {
+      "id": "responses",
+      "name": "Environment responses",
+      "group": "HTTP client",
+      "status": "draft",
+      "image": "images/02-responses.png",
+      "width": 4320,
+      "height": 2700,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "source": "source/screens/responses/screen.html",
+      "notes": "source/screens/responses/notes.md"
+    },
+    {
+      "id": "empty",
+      "name": "Empty workspace",
+      "group": "Editor states",
+      "status": "draft",
+      "image": "images/03-empty.png",
+      "width": 4320,
+      "height": 2700,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "source": "source/screens/empty/screen.html",
+      "notes": "source/screens/empty/notes.md"
+    },
+    {
+      "id": "auth",
+      "name": "Authentication",
+      "group": "Editor states",
+      "status": "draft",
+      "image": "images/04-auth.png",
+      "width": 4320,
+      "height": 2700,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "source": "source/screens/auth/screen.html",
+      "notes": "source/screens/auth/notes.md"
+    },
+    {
+      "id": "fields",
+      "name": "Parameters and headers",
+      "group": "Editor states",
+      "status": "draft",
+      "image": "images/05-fields.png",
+      "width": 4320,
+      "height": 2700,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "source": "source/screens/fields/screen.html",
+      "notes": "source/screens/fields/notes.md"
+    },
+    {
+      "id": "history",
+      "name": "Request history",
+      "group": "Editor states",
+      "status": "draft",
+      "image": "images/06-history.png",
+      "width": 4320,
+      "height": 2700,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "source": "source/screens/history/screen.html",
+      "notes": "source/screens/history/notes.md"
+    },
+    {
+      "id": "palette",
+      "name": "Command palette",
+      "group": "Overlays",
+      "status": "draft",
+      "image": "images/07-palette.png",
+      "width": 4320,
+      "height": 2700,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "source": "source/screens/palette/screen.html",
+      "notes": "source/screens/palette/notes.md"
+    },
+    {
+      "id": "targets",
+      "name": "Environment picker",
+      "group": "Overlays",
+      "status": "draft",
+      "image": "images/08-targets.png",
+      "width": 4320,
+      "height": 2700,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "source": "source/screens/targets/screen.html",
+      "notes": "source/screens/targets/notes.md"
+    },
+    {
+      "id": "environments",
+      "name": "Environment manager",
+      "group": "Overlays",
+      "status": "draft",
+      "image": "images/09-environments.png",
+      "width": 4320,
+      "height": 2700,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "source": "source/screens/environments/screen.html",
+      "notes": "source/screens/environments/notes.md"
+    },
+    {
+      "id": "cookies",
+      "name": "Cookie manager",
+      "group": "Overlays",
+      "status": "draft",
+      "image": "images/10-cookies.png",
+      "width": 4320,
+      "height": 2700,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "source": "source/screens/cookies/screen.html",
+      "notes": "source/screens/cookies/notes.md"
+    },
+    {
+      "id": "create",
+      "name": "Create request",
+      "group": "Overlays",
+      "status": "draft",
+      "image": "images/11-create.png",
+      "width": 4320,
+      "height": 2700,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "source": "source/screens/create/screen.html",
+      "notes": "source/screens/create/notes.md"
+    },
+    {
+      "id": "settings",
+      "name": "Settings",
+      "group": "Overlays",
+      "status": "draft",
+      "image": "images/12-settings.png",
+      "width": 4320,
+      "height": 2700,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "source": "source/screens/settings/screen.html",
+      "notes": "source/screens/settings/notes.md"
+    }
+  ]
+}
