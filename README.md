@@ -16,6 +16,7 @@ sudo apt install build-essential pkg-config libfontconfig-dev libxcb1-dev libxkb
 cargo run --locked
 ```
 
+Press Ctrl+N to create a named request. Use Ctrl+Tab to switch open requests.
 Enter a local HTTP URL, edit a JSON body and press Ctrl+Enter (Command+Enter
 on macOS) to POST the active payload. The prototype allows loopback addresses
 only and skips proxies, retries and redirects. The timeout is 30 seconds and

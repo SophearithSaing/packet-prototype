@@ -1,11 +1,12 @@
 mod demo;
 mod payload;
+mod shell;
 mod theme;
 mod workspace;
 
 use gpui::{App, AppContext, TaskExt, WindowBounds, WindowOptions, px, size};
 use gpui_component::Root;
-use workspace::Workspace;
+use shell::Shell;
 
 fn main() {
     gpui_platform::application()
@@ -14,6 +15,7 @@ fn main() {
             gpui_component::init(cx);
             theme::init(cx);
             workspace::bind_keys(cx);
+            shell::bind_keys(cx);
             cx.on_window_closed(|cx, _| {
                 if cx.windows().is_empty() {
                     cx.quit();
@@ -34,7 +36,7 @@ fn open_workspace(cx: &mut App) {
     };
     cx.open_window(options, move |window, cx| {
         window.set_window_title("Packet");
-        let workspace = cx.new(|cx| Workspace::new(demo, window, cx));
+        let workspace = cx.new(|cx| Shell::new(demo, window, cx));
         cx.new(|cx| Root::new(workspace, window, cx))
     })
     .detach_and_log_err(cx);

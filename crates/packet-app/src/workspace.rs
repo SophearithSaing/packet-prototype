@@ -1,14 +1,14 @@
 mod send;
 mod tabs;
 
-use std::cell::OnceCell;
+use std::{cell::OnceCell, rc::Rc};
 
 use gpui::{
-    Action, App, Decorations, Div, Entity, Focusable, FontFeatures, FontWeight, KeyBinding, Role,
-    ScrollHandle, Stateful, Subscription, Window, actions, div, prelude::*, px, relative, rgb,
+    Action, App, Div, Entity, Focusable, FontFeatures, FontWeight, KeyBinding, Role, ScrollHandle,
+    Stateful, Subscription, Window, actions, div, prelude::*, px, relative, rgb,
 };
 use gpui_component::{
-    TitleBar, h_resizable,
+    h_resizable,
     input::{Editor, EditorState, GutterStyle, Input, InputEvent, InputState},
     resizable_panel, v_resizable,
 };
@@ -67,6 +67,8 @@ pub fn bind_keys(cx: &mut App) {
     );
 }
 
+pub type SharedClient = Rc<OnceCell<Result<LocalClient, &'static str>>>;
+
 pub struct Workspace {
     url: Entity<InputState>,
     _url_changes: Subscription,
@@ -75,12 +77,17 @@ pub struct Workspace {
     tab_scroll: ScrollHandle,
     rename: Option<tabs::Rename>,
     demo: bool,
-    client: OnceCell<Result<LocalClient, &'static str>>,
+    client: SharedClient,
     next_run: u64,
 }
 
 impl Workspace {
-    pub fn new(demo: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        demo: bool,
+        client: SharedClient,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let url = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder("http://localhost:8080/")
@@ -108,9 +115,13 @@ impl Workspace {
             tab_scroll: ScrollHandle::new(),
             rename: None,
             demo,
-            client: OnceCell::new(),
+            client,
             next_run: 0,
         }
+    }
+
+    pub fn focus_url(&self, window: &mut Window, cx: &mut App) {
+        self.url.focus_handle(cx).focus(window, cx);
     }
 
     fn select(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -258,11 +269,11 @@ impl Workspace {
     }
 }
 
-fn button(id: impl Into<gpui::ElementId>) -> Stateful<Div> {
+pub(crate) fn button(id: impl Into<gpui::ElementId>) -> Stateful<Div> {
     button_base(id).hover(|style| style.bg(rgb(0xebeeed)))
 }
 
-fn button_base(id: impl Into<gpui::ElementId>) -> Stateful<Div> {
+pub(crate) fn button_base(id: impl Into<gpui::ElementId>) -> Stateful<Div> {
     div()
         .id(id)
         .role(Role::Button)
@@ -281,7 +292,7 @@ fn button_base(id: impl Into<gpui::ElementId>) -> Stateful<Div> {
         .focus_visible(|style| style.border_2().border_color(rgb(FOCUS)))
 }
 
-fn bar(height: f32) -> gpui::Div {
+pub(crate) fn bar(height: f32) -> gpui::Div {
     div()
         .flex()
         .items_center()
@@ -344,8 +355,6 @@ impl Render for Workspace {
         } else {
             h_resizable("split")
         };
-        let client_title = cfg!(target_os = "linux")
-            && matches!(window.window_decorations(), Decorations::Client { .. });
         div()
             .key_context("Workspace")
             .on_action(cx.listener(|view, _: &SendRequest, window, cx| view.send(window, cx)))
@@ -373,19 +382,6 @@ impl Render for Workspace {
             .font_family(INTER)
             .text_size(px(14.))
             .text_color(rgb(TEXT))
-            .when(client_title, |view| view.child(TitleBar::new()))
-            .child(
-                bar(56.).justify_between().child(signature()).child(
-                    div()
-                        .text_size(px(13.))
-                        .text_color(rgb(MUTED))
-                        .child(if self.demo {
-                            "Preview order  ·  Offline example"
-                        } else {
-                            "No environment  ·  Local HTTP only"
-                        }),
-                ),
-            )
             .child(
                 bar(82.)
                     .child(

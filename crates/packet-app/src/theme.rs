@@ -58,8 +58,17 @@ pub fn init(cx: &mut App) {
     });
 }
 
+pub fn mark(size: f32) -> impl IntoElement {
+    static MARK: std::sync::LazyLock<Arc<Image>> = std::sync::LazyLock::new(|| {
+        Arc::new(Image::from_bytes(
+            ImageFormat::Svg,
+            asset!("brand/mark.svg").to_vec(),
+        ))
+    });
+    img(MARK.clone()).size(px(size))
+}
+
 pub fn signature() -> impl IntoElement {
-    let mark = Image::from_bytes(ImageFormat::Svg, asset!("brand/mark.svg").to_vec());
     div()
         .flex()
         .items_center()
@@ -67,7 +76,7 @@ pub fn signature() -> impl IntoElement {
         .text_size(px(21.))
         .font_weight(FontWeight(720.))
         .text_color(rgb(INK))
-        .child(img(Arc::new(mark)).size(px(30.)))
+        .child(mark(30.))
         .child("Packet")
 }
 

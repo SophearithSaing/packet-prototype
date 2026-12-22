@@ -13,3 +13,7 @@ Status: In progress
 **Problem:** A reply can arrive after the user edits a payload or switches tabs.
 
 **Decision:** Match each reply to its original send and mark it as previous if the inputs changed.
+
+**Problem:** Drafts are lost when the app closes until local storage is ready.
+
+**Decision:** Label the workspace “Session only” and keep each open request in its own tab.

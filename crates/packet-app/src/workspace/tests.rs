@@ -14,7 +14,7 @@ fn open_editor(cx: &mut TestAppContext, demo: bool) -> (Entity<Workspace>, &mut 
     });
     let mut editor = None;
     let (_, cx) = cx.add_window_view(|window, cx| {
-        let workspace = cx.new(|cx| Workspace::new(demo, window, cx));
+        let workspace = cx.new(|cx| Workspace::new(demo, SharedClient::default(), window, cx));
         editor = Some(workspace.clone());
         Root::new(workspace, window, cx)
     });
