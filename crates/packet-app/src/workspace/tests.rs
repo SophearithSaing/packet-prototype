@@ -54,6 +54,28 @@ fn keyboard_send_rejects_remote_hosts_and_invalid_json(cx: &mut TestAppContext) 
 }
 
 #[gpui::test]
+fn rename_rejects_duplicates_and_keeps_the_same_case(cx: &mut TestAppContext) {
+    let (workspace, cx) = setup(cx);
+    cx.simulate_keystrokes("alt-2 f2");
+    cx.simulate_input("Standard");
+    cx.simulate_keystrokes("enter");
+    cx.update(|_, cx| {
+        let view = workspace.read(cx);
+        assert!(view.rename.is_some());
+        assert_eq!(view.payloads[1].name.as_ref(), "With coupon");
+    });
+    cx.simulate_keystrokes("escape f2");
+    cx.simulate_input("Partner");
+    cx.simulate_keystrokes("enter");
+    cx.update(|_, cx| {
+        let view = workspace.read(cx);
+        assert!(view.rename.is_none());
+        assert_eq!(view.payloads[1].name.as_ref(), "Partner");
+        assert!(view.payloads[1].response.is_some());
+    });
+}
+
+#[gpui::test]
 fn offline_example_never_dispatches(cx: &mut TestAppContext) {
     let (workspace, cx) = setup(cx);
     cx.simulate_keystrokes(SEND);

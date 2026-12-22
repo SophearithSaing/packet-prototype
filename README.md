@@ -23,7 +23,9 @@ the response preview limit is 2 MiB. Cancelling cannot undo a server change.
 
 Use `cargo run --locked -- --demo` to open the offline order example. Switch
 payloads with Alt+1–9 (Option on macOS), add with `+`, or duplicate with Ctrl+D
-(Command+D on macOS) while editing a body. Changes are in memory only.
+(Command+D on macOS) while editing a body. Rename the active payload with
+F2 or the pencil button. Enter saves a name and Escape cancels the edit.
+Changes are in memory only.
 
 ## Check a change
 

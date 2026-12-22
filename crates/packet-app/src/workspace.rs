@@ -1,4 +1,5 @@
 mod send;
+mod tabs;
 
 use std::cell::OnceCell;
 
@@ -15,7 +16,10 @@ use gpui_component::{
 use crate::{demo, payload::Payload, theme::*};
 use packet_services::LocalClient;
 
-actions!(packet, [FocusUrl, DuplicatePayload, SendRequest]);
+actions!(
+    packet,
+    [FocusUrl, DuplicatePayload, RenamePayload, SendRequest]
+);
 
 #[derive(Clone, PartialEq, Debug, Action)]
 #[action(no_json)]
@@ -24,6 +28,7 @@ struct SelectPayload(usize);
 pub fn bind_keys(cx: &mut App) {
     let scope = Some("Workspace");
     cx.bind_keys([
+        KeyBinding::new("f2", RenamePayload, Some("Body")),
         KeyBinding::new(
             if cfg!(target_os = "macos") {
                 "cmd-enter"
@@ -68,6 +73,7 @@ pub struct Workspace {
     pub(super) payloads: Vec<Payload>,
     active: usize,
     tab_scroll: ScrollHandle,
+    rename: Option<tabs::Rename>,
     demo: bool,
     client: OnceCell<Result<LocalClient, &'static str>>,
     next_run: u64,
@@ -100,6 +106,7 @@ impl Workspace {
             payloads,
             active: usize::from(demo),
             tab_scroll: ScrollHandle::new(),
+            rename: None,
             demo,
             client: OnceCell::new(),
             next_run: 0,
@@ -108,6 +115,7 @@ impl Workspace {
 
     fn select(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(payload) = self.payloads.get(index) {
+            self.rename = None;
             self.active = index;
             self.tab_scroll.scroll_to_item(index);
             payload.body.focus_handle(cx).focus(window, cx);
@@ -116,37 +124,29 @@ impl Workspace {
     }
 
     fn add(&mut self, duplicate: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.rename.is_some() {
+            return;
+        }
         let next = self.payloads.len();
         let text = if duplicate {
             self.payloads[self.active].body.read(cx).value().to_string()
         } else {
             String::new()
         };
-        self.payloads
-            .push(Payload::new(format!("Case {}", next + 1), text, window, cx));
+        let mut number = next + 1;
+        let name = loop {
+            let candidate = format!("Case {number}");
+            if !self.payloads.iter().any(|p| p.name == candidate) {
+                break candidate;
+            }
+            number += 1;
+        };
+        self.payloads.push(Payload::new(name, text, window, cx));
         self.select(next, window, cx);
     }
 
     fn body_pane(&self, cx: &Context<Self>) -> Div {
         let case = &self.payloads[self.active];
-        let tabs = div()
-            .id("payloads")
-            .flex()
-            .items_center()
-            .gap(px(3.))
-            .min_w_0()
-            .overflow_x_scroll()
-            .track_scroll(&self.tab_scroll)
-            .children(self.payloads.iter().enumerate().map(|(i, payload)| {
-                button(("case", i))
-                    .child(payload.name.clone())
-                    .when(self.active == i, |tab| {
-                        tab.bg(rgb(SELECTED))
-                            .text_color(rgb(ACTIVE))
-                            .font_weight(FontWeight::SEMIBOLD)
-                    })
-                    .on_click(cx.listener(move |view, _, window, cx| view.select(i, window, cx)))
-            }));
         let status = if let Some(error) = &case.error {
             div().text_color(rgb(ERROR)).child(error.clone())
         } else if case.body.read(cx).text().len() == 0 {
@@ -157,24 +157,13 @@ impl Workspace {
         pane()
             .key_context("Body")
             .on_action(
+                cx.listener(|view, _: &RenamePayload, window, cx| view.begin_rename(window, cx)),
+            )
+            .on_action(
                 cx.listener(|view, _: &DuplicatePayload, window, cx| view.add(true, window, cx)),
             )
             .child(bar(48.).child(heading("Body")))
-            .child(
-                bar(52.)
-                    .gap(px(4.))
-                    .pl(px(12.))
-                    .child(tabs)
-                    .child(
-                        button("add")
-                            .aria_label("New payload")
-                            .child(icon('\u{e145}'))
-                            .on_click(
-                                cx.listener(|view, _, window, cx| view.add(false, window, cx)),
-                            ),
-                    )
-                    .child(div().ml_auto().text_size(px(13.)).child("JSON")),
-            )
+            .child(self.payload_tabs(cx))
             .child(code(&case.body, "Request body", false))
             .child(
                 metadata().child(status).child(
@@ -362,7 +351,7 @@ impl Render for Workspace {
             .on_action(cx.listener(|view, _: &SendRequest, window, cx| view.send(window, cx)))
             .capture_action(cx.listener(
                 |view, action: &gpui_component::input::Enter, window, cx| {
-                    if action.secondary && !action.shift {
+                    if view.rename.is_none() && action.secondary && !action.shift {
                         cx.stop_propagation();
                         view.send(window, cx);
                     }
