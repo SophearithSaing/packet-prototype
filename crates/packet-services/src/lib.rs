@@ -1,4 +1,6 @@
-//! The first transport accepts HTTP requests to this machine only.
+//! Workspace storage, credential access and HTTP execution.
+pub mod cookies;
+pub mod credentials;
 pub mod storage;
 use std::{
     net::Ipv4Addr,
