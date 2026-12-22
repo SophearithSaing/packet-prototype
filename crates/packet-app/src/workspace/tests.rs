@@ -4,17 +4,117 @@ use gpui_component::Root;
 use super::*;
 
 fn setup(cx: &mut TestAppContext) -> (Entity<Workspace>, &mut VisualTestContext) {
+    open_editor(cx, true)
+}
+
+fn open_editor(cx: &mut TestAppContext, demo: bool) -> (Entity<Workspace>, &mut VisualTestContext) {
     cx.update(|cx| {
         gpui_component::init(cx);
         bind_keys(cx);
     });
     let mut editor = None;
     let (_, cx) = cx.add_window_view(|window, cx| {
-        let workspace = cx.new(|cx| Workspace::new(true, window, cx));
+        let workspace = cx.new(|cx| Workspace::new(demo, window, cx));
         editor = Some(workspace.clone());
         Root::new(workspace, window, cx)
     });
     (editor.unwrap(), cx)
+}
+
+const SEND: &str = if cfg!(target_os = "macos") {
+    "cmd-enter"
+} else {
+    "ctrl-enter"
+};
+
+#[gpui::test]
+fn keyboard_send_rejects_remote_hosts_and_invalid_json(cx: &mut TestAppContext) {
+    let (workspace, cx) = open_editor(cx, false);
+    cx.update(|window, cx| {
+        let url = workspace.read(cx).url.clone();
+        url.update(cx, |url, cx| {
+            url.set_value("http://example.com", window, cx)
+        });
+    });
+    cx.simulate_keystrokes(SEND);
+    cx.update(|_, cx| {
+        let view = workspace.read(cx);
+        assert!(view.payloads[0].notice.unwrap().contains("localhost"));
+        assert!(view.client.get().is_none());
+    });
+    cx.simulate_keystrokes("alt-1");
+    cx.simulate_input("x");
+    cx.simulate_keystrokes(SEND);
+    cx.update(|_, cx| {
+        let view = workspace.read(cx);
+        assert_eq!(view.payloads[0].body.read(cx).value().as_ref(), "x");
+        assert!(view.payloads[0].error.is_some());
+        assert_eq!(view.next_run, 0);
+    });
+}
+
+#[gpui::test]
+fn offline_example_never_dispatches(cx: &mut TestAppContext) {
+    let (workspace, cx) = setup(cx);
+    cx.simulate_keystrokes(SEND);
+    cx.update(|_, cx| {
+        let view = workspace.read(cx);
+        assert!(view.client.get().is_none());
+        assert!(view.payloads[1].notice.is_none());
+    });
+}
+
+#[gpui::test]
+fn local_post_returns_to_the_original_case(cx: &mut TestAppContext) {
+    // GPUI tests use a single-threaded scheduler. Deliver the response from it
+    // and exercise the real sockets separately in packet-services.
+    let (tx, rx) = async_channel::bounded(1);
+    let (workspace, cx) = open_editor(cx, false);
+    cx.update(|window, cx| {
+        workspace.update(cx, |view, cx| {
+            view.add(false, window, cx);
+            view.start(async move { rx.recv().await.unwrap() }, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.simulate_input("123");
+    cx.simulate_keystrokes(SEND);
+    cx.simulate_keystrokes(SEND);
+    cx.update(|_, cx| assert_eq!(workspace.read(cx).next_run, 1));
+    cx.simulate_input("4");
+    cx.simulate_keystrokes("alt-1");
+    tx.try_send(Ok(packet_services::Reply {
+        status: "200 OK".into(),
+        media_type: "application/json".into(),
+        elapsed_ms: 1,
+        bytes: 4,
+        text: "true".into(),
+    }))
+    .unwrap();
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let view = workspace.read(cx);
+        assert_eq!(view.active, 0);
+        assert!(view.payloads[0].response.is_none());
+        let response = view.payloads[1].response.as_ref().unwrap();
+        assert!(response.previous);
+        assert_eq!(response.body.read(cx).value().as_ref(), "true");
+    });
+}
+
+#[gpui::test]
+fn cancelling_drops_the_response_future(cx: &mut TestAppContext) {
+    let (workspace, cx) = open_editor(cx, false);
+    let (tx, rx) = async_channel::bounded(1);
+    cx.update(|window, cx| {
+        workspace.update(cx, |view, cx| {
+            view.start(async move { rx.recv().await.unwrap() }, window, cx);
+        })
+    });
+    cx.run_until_parked();
+    cx.update(|_, cx| workspace.update(cx, |view, cx| view.cancel(cx)));
+    cx.run_until_parked();
+    assert!(tx.is_closed());
 }
 
 #[gpui::test]
@@ -109,7 +209,18 @@ fn scrolling_a_large_read_only_response_keeps_request_editable(cx: &mut TestAppC
     let response = cx.update(|window, cx| {
         workspace.update(cx, |workspace, cx| {
             let case = &mut workspace.payloads[1];
-            case.set_response("200 OK".into(), 12, large.clone(), window, cx);
+            case.set_response(
+                packet_services::Reply {
+                    status: "200 OK".into(),
+                    elapsed_ms: 12,
+                    media_type: "text/plain".into(),
+                    bytes: large.len(),
+                    text: large.clone(),
+                },
+                false,
+                window,
+                cx,
+            );
             cx.notify();
             case.response.as_ref().unwrap().body.clone()
         })

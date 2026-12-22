@@ -1,5 +1,6 @@
-use gpui::{Context, Entity, SharedString, Subscription, Window, prelude::*};
+use gpui::{Context, Entity, SharedString, Subscription, Task, Window, prelude::*};
 use gpui_component::input::{EditorState, InputEvent};
+use packet_services::Reply;
 
 use crate::workspace::Workspace;
 
@@ -7,12 +8,21 @@ pub struct Payload {
     pub name: SharedString,
     pub body: Entity<EditorState>,
     pub response: Option<Response>,
+    pub pending: Option<Pending>,
+    pub notice: Option<&'static str>,
     pub error: Option<String>,
     _changes: Subscription,
 }
 
+pub struct Pending {
+    pub run_id: u64,
+    pub edited: bool,
+    pub task: Task<()>,
+}
+
 pub struct Response {
     pub status: SharedString,
+    pub media_type: SharedString,
     pub elapsed_ms: u128,
     pub bytes: usize,
     pub body: Entity<EditorState>,
@@ -52,7 +62,7 @@ impl Payload {
                 && let Some(case) = workspace.payloads.iter_mut().find(|p| p.body == body)
             {
                 case.error = validate(&body.read(cx).value());
-                case.mark_previous();
+                case.changed();
                 cx.notify();
             }
         });
@@ -60,12 +70,18 @@ impl Payload {
             name: name.into(),
             body,
             response: None,
+            pending: None,
+            notice: None,
             error,
             _changes: changes,
         }
     }
 
-    pub fn mark_previous(&mut self) {
+    pub fn changed(&mut self) {
+        self.notice = None;
+        if let Some(pending) = &mut self.pending {
+            pending.edited = true;
+        }
         if let Some(result) = &mut self.response {
             result.previous = true;
         }
@@ -73,18 +89,18 @@ impl Payload {
 
     pub fn set_response(
         &mut self,
-        status: SharedString,
-        elapsed_ms: u128,
-        text: String,
+        reply: Reply,
+        previous: bool,
         window: &mut Window,
         cx: &mut Context<Workspace>,
     ) {
         self.response = Some(Response {
-            status,
-            elapsed_ms,
-            bytes: text.len(),
-            body: buffer(text, window, cx),
-            previous: false,
+            status: reply.status.into(),
+            media_type: reply.media_type.into(),
+            elapsed_ms: reply.elapsed_ms,
+            bytes: reply.bytes,
+            body: buffer(reply.text, window, cx),
+            previous,
             wrap: false,
         });
     }

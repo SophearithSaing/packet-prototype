@@ -1,3 +1,7 @@
+mod send;
+
+use std::cell::OnceCell;
+
 use gpui::{
     Action, App, Decorations, Div, Entity, Focusable, FontFeatures, FontWeight, KeyBinding, Role,
     ScrollHandle, Stateful, Subscription, Window, actions, div, prelude::*, px, relative, rgb,
@@ -9,8 +13,9 @@ use gpui_component::{
 };
 
 use crate::{demo, payload::Payload, theme::*};
+use packet_services::LocalClient;
 
-actions!(packet, [FocusUrl, DuplicatePayload]);
+actions!(packet, [FocusUrl, DuplicatePayload, SendRequest]);
 
 #[derive(Clone, PartialEq, Debug, Action)]
 #[action(no_json)]
@@ -19,6 +24,15 @@ struct SelectPayload(usize);
 pub fn bind_keys(cx: &mut App) {
     let scope = Some("Workspace");
     cx.bind_keys([
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-enter"
+            } else {
+                "ctrl-enter"
+            },
+            SendRequest,
+            scope,
+        ),
         KeyBinding::new(
             if cfg!(target_os = "macos") {
                 "cmd-l"
@@ -55,19 +69,21 @@ pub struct Workspace {
     active: usize,
     tab_scroll: ScrollHandle,
     demo: bool,
+    client: OnceCell<Result<LocalClient, &'static str>>,
+    next_run: u64,
 }
 
 impl Workspace {
     pub fn new(demo: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let url = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Enter request URL")
+                .placeholder("http://localhost:8080/")
                 .default_value(if demo { demo::URL } else { "" })
         });
         let changes = cx.subscribe(&url, |workspace, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
                 for payload in &mut workspace.payloads {
-                    payload.mark_previous();
+                    payload.changed();
                 }
                 cx.notify();
             }
@@ -85,6 +101,8 @@ impl Workspace {
             active: usize::from(demo),
             tab_scroll: ScrollHandle::new(),
             demo,
+            client: OnceCell::new(),
+            next_run: 0,
         }
     }
 
@@ -179,17 +197,25 @@ impl Workspace {
 
     fn response_pane(&self, cx: &Context<Self>) -> Div {
         let header = bar(48.).child(div().font_weight(FontWeight::SEMIBOLD).child("Response"));
-        let Some(response) = &self.payloads[self.active].response else {
+        let case = &self.payloads[self.active];
+        if case.pending.is_some() || case.notice.is_some() || case.response.is_none() {
+            let message = if case.pending.is_some() {
+                "Sending…"
+            } else {
+                case.notice.unwrap_or("No response yet")
+            };
             return pane().child(header).child(
                 div()
                     .flex_1()
                     .flex()
                     .items_center()
                     .justify_center()
-                    .text_color(rgb(MUTED))
-                    .child("No response yet"),
+                    .px(px(20.))
+                    .text_color(rgb(if case.notice.is_some() { ERROR } else { MUTED }))
+                    .child(message),
             );
-        };
+        }
+        let response = case.response.as_ref().unwrap();
         let success = response.status.starts_with('2');
         pane()
             .child(
@@ -222,7 +248,7 @@ impl Workspace {
             .child(bar(52.).child(heading("Body")))
             .child(code(&response.body, "Response body", true))
             .child(
-                metadata().child("application/json").child(
+                metadata().child(response.media_type.clone()).child(
                     button("wrap")
                         .child(icon('\u{e25b}'))
                         .child("Wrap lines")
@@ -244,6 +270,10 @@ impl Workspace {
 }
 
 fn button(id: impl Into<gpui::ElementId>) -> Stateful<Div> {
+    button_base(id).hover(|style| style.bg(rgb(0xebeeed)))
+}
+
+fn button_base(id: impl Into<gpui::ElementId>) -> Stateful<Div> {
     div()
         .id(id)
         .role(Role::Button)
@@ -259,7 +289,6 @@ fn button(id: impl Into<gpui::ElementId>) -> Stateful<Div> {
         .h(px(30.))
         .rounded(px(4.))
         .cursor_pointer()
-        .hover(|style| style.bg(rgb(0xebeeed)))
         .focus_visible(|style| style.border_2().border_color(rgb(FOCUS)))
 }
 
@@ -330,6 +359,15 @@ impl Render for Workspace {
             && matches!(window.window_decorations(), Decorations::Client { .. });
         div()
             .key_context("Workspace")
+            .on_action(cx.listener(|view, _: &SendRequest, window, cx| view.send(window, cx)))
+            .capture_action(cx.listener(
+                |view, action: &gpui_component::input::Enter, window, cx| {
+                    if action.secondary && !action.shift {
+                        cx.stop_propagation();
+                        view.send(window, cx);
+                    }
+                },
+            ))
             .on_action(cx.listener(|view, action: &SelectPayload, window, cx| {
                 view.select(action.0, window, cx)
             }))
@@ -355,37 +393,69 @@ impl Render for Workspace {
                         .child(if self.demo {
                             "Preview order  ·  Offline example"
                         } else {
-                            "No environment"
+                            "No environment  ·  Local HTTP only"
                         }),
                 ),
             )
             .child(
-                bar(82.).child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .w_full()
-                        .h(px(42.))
-                        .px(px(16.))
-                        .gap(px(14.))
-                        .border_1()
-                        .rounded(px(6.))
-                        .border_color(rgb(0xc6cecb))
-                        .font_family(MONO)
-                        .child(
-                            div()
-                                .text_color(rgb(0x904b0c))
-                                .font_weight(FontWeight::BOLD)
-                                .child("POST"),
+                bar(82.)
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .flex_1()
+                            .min_w_0()
+                            .h(px(42.))
+                            .px(px(16.))
+                            .gap(px(14.))
+                            .border_1()
+                            .rounded(px(6.))
+                            .border_color(rgb(0xc6cecb))
+                            .font_family(MONO)
+                            .child(
+                                div()
+                                    .text_color(rgb(0x904b0c))
+                                    .font_weight(FontWeight::BOLD)
+                                    .child("POST"),
+                            )
+                            .child(div().h(px(22.)).w(px(1.)).bg(rgb(BORDER)))
+                            .child(
+                                Input::new(&self.url)
+                                    .aria_label("Request URL")
+                                    .appearance(false)
+                                    .bordered(false),
+                            ),
+                    )
+                    .when(!self.demo, |bar| {
+                        let pending = self.payloads[self.active].pending.is_some();
+                        bar.child(
+                            button_base("send")
+                                .h(px(42.))
+                                .px(px(20.))
+                                .rounded(px(6.))
+                                .gap(px(12.))
+                                .bg(rgb(0x202829))
+                                .text_color(rgb(PAPER))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_size(px(14.))
+                                .hover(|style| style.bg(rgb(0x354041)))
+                                .child(if pending { "Cancel" } else { "Send" })
+                                .when(!pending, |button| {
+                                    button.child(if cfg!(target_os = "macos") {
+                                        "⌘ ↵"
+                                    } else {
+                                        "Ctrl ↵"
+                                    })
+                                })
+                                .on_click(cx.listener(move |view, _, window, cx| {
+                                    if pending {
+                                        view.cancel(cx);
+                                    } else {
+                                        view.send(window, cx);
+                                    }
+                                })),
                         )
-                        .child(div().h(px(22.)).w(px(1.)).bg(rgb(BORDER)))
-                        .child(
-                            Input::new(&self.url)
-                                .aria_label("Request URL")
-                                .appearance(false)
-                                .bordered(false),
-                        ),
-                ),
+                    }),
             )
             .child(
                 div().flex_1().min_h_0().child(

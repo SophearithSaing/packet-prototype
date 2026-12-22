@@ -9,3 +9,7 @@ Status: In progress
 **Problem:** The first demo needs real HTTP without sending test data to a remote server.
 
 **Decision:** Allow local HTTP only and disable proxies, redirects and automatic retries.
+
+**Problem:** A reply can arrive after the user edits a payload or switches tabs.
+
+**Decision:** Match each reply to its original send and mark it as previous if the inputs changed.

@@ -4471,10 +4471,12 @@ dependencies = [
 name = "packet-app"
 version = "0.1.0"
 dependencies = [
+ "async-channel",
  "gpui",
  "gpui-component",
  "gpui-kit-assets",
  "gpui_platform",
+ "packet-services",
  "serde_json",
 ]
 

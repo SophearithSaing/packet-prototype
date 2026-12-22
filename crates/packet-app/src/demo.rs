@@ -27,12 +27,16 @@ pub fn cases(window: &mut Window, cx: &mut Context<Workspace>) -> Vec<Payload> {
     .into_iter()
     .map(|(name, body)| Payload::new(name, format!("{body:#}"), window, cx))
     .collect::<Vec<_>>();
+    let body = include_str!("../assets/preview-order.json").trim_end();
     cases[1].set_response(
-        "200 OK".into(),
-        184,
-        include_str!("../assets/preview-order.json")
-            .trim_end()
-            .into(),
+        packet_services::Reply {
+            status: "200 OK".into(),
+            elapsed_ms: 184,
+            media_type: "application/json".into(),
+            bytes: body.len(),
+            text: body.into(),
+        },
+        false,
         window,
         cx,
     );
