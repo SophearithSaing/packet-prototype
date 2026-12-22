@@ -74,6 +74,18 @@ impl Shell {
                 shell.store = Some(store);
                 shell.phase = Phase::Ready;
                 if result.is_ok() {
+                    for old in &shell.library.environments {
+                        if !next.environments.iter().any(|e| e.id == old.id)
+                            && let Ok(mut jars) = shell.jars.lock()
+                        {
+                            jars.clear(old.id);
+                        }
+                    }
+                    for draft in &shell.drafts {
+                        draft.editor.update(cx, |editor, cx| {
+                            editor.configure(&next, draft.parent, &shell.jars, cx)
+                        });
+                    }
                     shell.library = next;
                 }
                 done(shell, result, window, cx);

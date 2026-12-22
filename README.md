@@ -34,9 +34,11 @@ data directory (`~/.local/share/packet` on Linux by default). Set `PACKET_DATA_D
 to use a separate directory. Saved URLs and bodies are plain text; keep secrets
 out of them. Responses stay in memory. Restoring tabs never sends a request.
 
-Choose a method, enter a local HTTP URL, edit a JSON or text body and press
-Ctrl+Enter (Command+Enter on macOS) to send the active payload. The prototype allows loopback addresses
-only and skips proxies, retries and redirects. The timeout is 30 seconds and
+Choose a method, enter an HTTP or HTTPS URL, edit a body and press
+Ctrl+Enter (Command+Enter on macOS) to send the active payload. Outside loopback
+Packet requires verified HTTPS and confirmation. Production writes require
+confirmation even on loopback. Packet skips proxies, retries and redirects.
+The timeout is 30 seconds and
 the response preview limit is 2 MiB. Cancelling cannot undo a server change.
 
 Inspect a response with Alt+B (body), Alt+H (headers), or Alt+C (received

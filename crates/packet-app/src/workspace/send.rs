@@ -1,5 +1,6 @@
-use gpui::{Context, Focusable, Window};
-use packet_services::{LocalClient, LocalRequest, Reply};
+use gpui::{AppContext, Context, Focusable, PromptButton, PromptLevel, Window};
+use packet_core::Target;
+use packet_services::{HttpClient, Prepared, Reply, credentials::Vault};
 
 use super::Workspace;
 use crate::payload::Pending;
@@ -17,26 +18,60 @@ impl Workspace {
             return;
         }
         self.expanded = false;
-        let address = self.url.read(cx).value();
-        let body = case.body.read(cx).value().to_string();
-        let request = match LocalRequest::new(&address, self.method, case.format, body) {
-            Ok(post) => post,
-            Err(message) => {
-                case.notice = Some(message);
-                self.url.focus_handle(cx).focus(window, cx);
-                cx.notify();
-                return;
+        let mut request = self.snapshot(cx);
+        request.cases.retain(|case| case.id == request.selected);
+        let environment = self.environment.clone();
+        let inherited = self.inherited.clone();
+        let jars = self.jars.clone();
+        let prepare = cx.background_spawn(async move {
+            Prepared::new(
+                &request,
+                Target {
+                    environment: environment.as_ref(),
+                    credentials: &Vault,
+                },
+                &inherited,
+                jars,
+            )
+        });
+        let client = self.client.clone();
+        let mut ui = window.to_async(cx);
+        let view = cx.weak_entity();
+        let revision = self.revision;
+        let reply = async move {
+            let prepared = prepare.await?;
+            let confirmed = if let Some(message) = prepared.confirmation() {
+                let answer = ui
+                    .update(|window, cx| {
+                        window.prompt(
+                            PromptLevel::Warning,
+                            message,
+                            Some("This sends the selected payload. Redirects are disabled."),
+                            &[PromptButton::cancel("Cancel"), PromptButton::new("Send")],
+                            cx,
+                        )
+                    })
+                    .map_err(|_| "Window closed.")?;
+                answer.await == Ok(1)
+            } else {
+                false
+            };
+            let authorized = prepared.authorize(confirmed)?;
+            if !ui
+                .update(|_, cx| {
+                    view.upgrade()
+                        .is_some_and(|v| v.read(cx).revision == revision)
+                })
+                .unwrap_or(false)
+            {
+                return Err("Inputs changed. Review and send again.");
             }
+            let client = client
+                .get_or_init(HttpClient::new)
+                .as_ref()
+                .map_err(|e| *e)?;
+            client.send(authorized).await
         };
-        let client = match self.client.get_or_init(LocalClient::new) {
-            Ok(client) => client,
-            Err(message) => {
-                case.notice = Some(message);
-                cx.notify();
-                return;
-            }
-        };
-        let reply = client.send(request);
         self.start(reply, window, cx);
     }
 

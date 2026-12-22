@@ -135,6 +135,7 @@ enum Phase {
 }
 
 pub struct Shell {
+    jars: packet_services::cookies::SharedJars,
     explorer: Explorer,
     library: Library,
     store: Option<Store>,
@@ -171,6 +172,7 @@ impl Shell {
 
     fn empty(demo: bool, cx: &mut Context<Self>) -> Self {
         Self {
+            jars: Default::default(),
             explorer: Explorer::new(cx),
             phase: Phase::Ready,
             store: None,
@@ -197,6 +199,9 @@ impl Shell {
         };
         let editor =
             cx.new(|cx| Workspace::restore(self.demo, request, self.client.clone(), window, cx));
+        editor.update(cx, |view, cx| {
+            view.configure(&self.library, entry.parent, &self.jars, cx)
+        });
         let changes = cx.observe(&editor, |_, _, cx| cx.notify());
         self.drafts.push(Draft {
             id: entry.id,
@@ -500,7 +505,7 @@ impl Render for Shell {
                                 .child(if self.demo {
                                     "Offline example"
                                 } else {
-                                    "Local HTTP"
+                                    "HTTP / HTTPS"
                                 }),
                         )
                         .when(!self.demo && !self.drafts.is_empty(), |row| {

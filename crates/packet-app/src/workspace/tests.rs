@@ -45,6 +45,7 @@ fn keyboard_send_rejects_remote_hosts_and_invalid_json(cx: &mut TestAppContext) 
         });
     });
     cx.simulate_keystrokes(SEND);
+    cx.run_until_parked();
     cx.update(|_, cx| {
         let view = workspace.read(cx);
         assert!(view.payloads[0].notice.unwrap().contains("localhost"));
@@ -57,7 +58,29 @@ fn keyboard_send_rejects_remote_hosts_and_invalid_json(cx: &mut TestAppContext) 
         let view = workspace.read(cx);
         assert_eq!(view.payloads[0].body.read(cx).value().as_ref(), "x");
         assert!(view.payloads[0].error.is_some());
-        assert_eq!(view.next_run, 0);
+        assert_eq!(view.next_run, 1);
+    });
+}
+
+#[gpui::test]
+fn cancelling_production_confirmation_does_not_start_http(cx: &mut TestAppContext) {
+    let (workspace, cx) = open_editor(cx, false);
+    cx.update(|_, cx| {
+        workspace.update(cx, |view, _| {
+            let mut env = packet_core::Environment::new("Live");
+            env.production = true;
+            view.environment = Some(env);
+        })
+    });
+    cx.simulate_input("http://localhost:8080");
+    cx.simulate_keystrokes(SEND);
+    cx.run_until_parked();
+    cx.simulate_prompt_answer("Cancel");
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let view = workspace.read(cx);
+        assert!(view.client.get().is_none());
+        assert_eq!(view.payloads[0].notice, Some("Cancelled before sending."));
     });
 }
 

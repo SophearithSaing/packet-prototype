@@ -5,7 +5,132 @@ use std::{
 };
 
 use super::*;
+use credentials::Vault;
 use futures_lite::future::block_on;
+use packet_core::{Credential, Credentials, Environment, Value, Variable};
+
+#[test]
+fn shared_host_isolates_cookies_and_secrets_and_refuses_redirects() {
+    struct Fixture(Id, Id);
+    impl Credentials for Fixture {
+        fn read(&self, scope: Option<Id>, _: Id) -> Check<String> {
+            match scope {
+                Some(id) if id == self.0 => Ok("test-secret-a".into()),
+                Some(id) if id == self.1 => Ok("test-secret-b".into()),
+                _ => Err("Credential store unavailable."),
+            }
+        }
+        fn write(&self, _: Option<Id>, _: Id, _: &str) -> Check<()> {
+            Err("Credential store unavailable.")
+        }
+    }
+    let mut a = Environment::new("A");
+    a.variables.push(Variable {
+        name: "token".into(),
+        value: Value::Secret(Id::new_v4()),
+    });
+    let b = a.duplicate("B");
+    assert_ne!(a.variables, b.variables);
+    let fixture = Fixture(a.id, b.id);
+    let jars = SharedJars::default();
+    let server = TcpListener::bind("127.0.0.1:0").unwrap();
+    let other = TcpListener::bind("127.0.0.1:0").unwrap();
+    other.set_nonblocking(true).unwrap();
+    let location = other.local_addr().unwrap();
+    let mut request = Request::new(
+        Method::Get,
+        format!("http://{}/?x={{{{token}}}}", server.local_addr().unwrap()),
+    );
+    let inherited = Auth {
+        scheme: Scheme::Bearer,
+        name: String::new(),
+        credential: Credential::Variable("token".into()),
+    };
+    let worker = thread::spawn(move || {
+        for (label, cookie) in [
+            ("a", false),
+            ("b", false),
+            ("a", true),
+            ("b", true),
+            ("a", false),
+        ] {
+            let (mut stream, _) = server.accept().unwrap();
+            let headers = BufReader::new(&mut stream)
+                .lines()
+                .map(Result::unwrap)
+                .take_while(|line| !line.is_empty())
+                .collect::<Vec<_>>()
+                .join("\n");
+            assert!(headers.contains(&format!("authorization: Bearer test-secret-{label}")));
+            assert!(headers.contains(&format!("GET /?x=test-secret-{label} ")));
+            assert_eq!(headers.contains("\ncookie:"), cookie);
+            if cookie {
+                assert!(headers.contains(&format!("cookie: session={label}")));
+            }
+            write!(stream,"HTTP/1.1 302 Found\r\nLocation: http://{location}/\r\nSet-Cookie: session={label}; Path=/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+        }
+    });
+    let client = HttpClient::new().unwrap();
+    let target = |env| Target {
+        environment: Some(env),
+        credentials: &fixture,
+    };
+    for (env, omit) in [
+        (&a, false),
+        (&b, false),
+        (&a, false),
+        (&b, false),
+        (&a, true),
+    ] {
+        request.fields.omit_cookies = omit;
+        let prepared = Prepared::new(&request, target(env), &inherited, jars.clone()).unwrap();
+        let reply = block_on(client.send(prepared.authorize(false).unwrap())).unwrap();
+        assert!(reply.status.starts_with("302"));
+        assert!(
+            !redacted_command(&request, target(env), &inherited)
+                .unwrap()
+                .contains("test-secret")
+        );
+    }
+    worker.join().unwrap();
+    assert_eq!(
+        other.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+    let copy = a.duplicate("copy");
+    let err = Prepared::new(&request, target(&copy), &inherited, jars)
+        .err()
+        .unwrap();
+    assert_eq!(err, "Credential store unavailable.");
+    let mut library = packet_core::Library {
+        environments: vec![a, b],
+        ..Default::default()
+    };
+    library.entries.push(packet_core::Entry::new(
+        "Example",
+        None,
+        packet_core::Kind::Request(request.into()),
+    ));
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("workspace");
+    let (mut store, _) = storage::Store::open(&path).unwrap();
+    store.save(&library).unwrap();
+    assert!(!String::from_utf8_lossy(&std::fs::read(path).unwrap()).contains("test-secret"));
+}
+
+fn prepare(address: &str, method: Method, body: &str) -> Check<Prepared> {
+    let mut request = Request::new(method, address.into());
+    request.cases[0].body = body.into();
+    Prepared::new(
+        &request,
+        Target {
+            environment: None,
+            credentials: &Vault,
+        },
+        &Auth::default(),
+        SharedJars::default(),
+    )
+}
 
 #[test]
 fn restrict_destinations_before_dispatch() {
@@ -14,11 +139,15 @@ fn restrict_destinations_before_dispatch() {
         "http://127.0.0.1",
         "http://[::1]:8080",
     ] {
-        assert!(LocalRequest::new(address, Method::Get, Format::Json, String::new()).is_ok());
+        assert!(
+            prepare(address, Method::Get, "")
+                .unwrap()
+                .authorize(false)
+                .is_ok()
+        );
     }
     for address in [
         "",
-        "https://localhost",
         "http://localhost.example",
         "http://127.0.0.1@example.com",
         "http://user:pass@localhost",
@@ -26,8 +155,11 @@ fn restrict_destinations_before_dispatch() {
         "file:///etc/hosts",
         "http://[::]",
     ] {
-        assert!(LocalRequest::new(address, Method::Post, Format::Json, String::new()).is_err());
+        assert!(prepare(address, Method::Post, "").is_err());
     }
+    let remote = prepare("https://example.com/?key=private", Method::Get, "").unwrap();
+    assert!(!remote.confirmation().unwrap().contains("private"));
+    assert!(remote.authorize(false).is_err());
 }
 
 fn exchange(
@@ -66,9 +198,14 @@ fn exchange(
         .unwrap();
         stream.write_all(&data).unwrap();
     });
-    let client = LocalClient::new().unwrap();
+    let client = HttpClient::new().unwrap();
     let result = block_on(
-        client.send(LocalRequest::new(&url, Method::Post, Format::Json, body.into()).unwrap()),
+        client.send(
+            prepare(&url, Method::Post, body)
+                .unwrap()
+                .authorize(false)
+                .unwrap(),
+        ),
     );
     server.join().unwrap();
     result
@@ -130,8 +267,11 @@ fn retain_repeated_headers_and_received_cookies() {
 fn cancelling_a_delayed_response_closes_the_connection() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = format!("http://{}", listener.local_addr().unwrap());
-    let client = LocalClient::new().unwrap();
-    let request = LocalRequest::new(&address, Method::Get, Format::Text, String::new()).unwrap();
+    let client = HttpClient::new().unwrap();
+    let request = prepare(&address, Method::Get, "")
+        .unwrap()
+        .authorize(false)
+        .unwrap();
     let pending = client.send(request);
     let (stream, _) = listener.accept().unwrap();
     stream

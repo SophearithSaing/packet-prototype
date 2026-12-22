@@ -22,7 +22,7 @@ use gpui_component::{
     menu::{DropdownMenu, PopupMenuItem},
 };
 use packet_core::{Case, Format, Id, Method, Request};
-use packet_services::LocalClient;
+use packet_services::{HttpClient, cookies::SharedJars};
 
 actions!(
     packet,
@@ -76,9 +76,12 @@ pub fn bind_keys(cx: &mut App) {
     );
 }
 
-pub type SharedClient = Rc<OnceCell<Result<LocalClient, &'static str>>>;
+pub type SharedClient = Rc<OnceCell<Result<HttpClient, &'static str>>>;
 
 pub struct Workspace {
+    environment: Option<packet_core::Environment>,
+    inherited: packet_core::Auth,
+    jars: SharedJars,
     fields: packet_core::Fields,
     tab_focus: gpui::FocusHandle,
     response_focus: gpui::FocusHandle,
@@ -98,6 +101,52 @@ pub struct Workspace {
 }
 
 impl Workspace {
+    pub fn configure(
+        &mut self,
+        library: &packet_core::Library,
+        parent: Option<Id>,
+        jars: &SharedJars,
+        cx: &mut Context<Self>,
+    ) {
+        self.jars = jars.clone();
+        let environment = library.environment().cloned();
+        let inherited = library
+            .collection(parent)
+            .and_then(|e| library.collection_auth.get(&e.id))
+            .cloned()
+            .unwrap_or_default();
+        let before = self.environment.as_ref().map(|env| env.id);
+        let after = library.active_environment;
+        for case in &mut self.payloads {
+            case.inactive.retain(|scope, _| {
+                scope.is_none()
+                    || library
+                        .environments
+                        .iter()
+                        .any(|env| Some(env.id) == *scope)
+            });
+            if self.inherited != inherited || (before == after && self.environment != environment) {
+                case.changed();
+                case.pending = None;
+            }
+            if before != after {
+                case.pending = None;
+                case.notice = None;
+                if let Some(result) = case.response.take()
+                    && (before.is_none()
+                        || library.environments.iter().any(|e| Some(e.id) == before))
+                {
+                    case.inactive.insert(before, result);
+                }
+                case.response = case.inactive.remove(&after);
+                self.expanded = false;
+            }
+        }
+        self.environment = environment;
+        self.inherited = inherited;
+        cx.notify();
+    }
+
     pub fn restore(
         demo: bool,
         request: &Request,
@@ -140,6 +189,9 @@ impl Workspace {
         tab_scroll.scroll_to_item(active);
         url.focus_handle(cx).focus(window, cx);
         Self {
+            environment: None,
+            inherited: packet_core::Auth::default(),
+            jars: SharedJars::default(),
             fields: request.fields.clone(),
             tab_focus: cx.focus_handle(),
             response_focus: cx.focus_handle(),

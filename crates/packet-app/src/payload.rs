@@ -11,6 +11,7 @@ pub struct Payload {
     pub name: SharedString,
     pub body: Entity<EditorState>,
     pub response: Option<Response>,
+    pub inactive: std::collections::HashMap<Option<Id>, Response>,
     pub pending: Option<Pending>,
     pub notice: Option<&'static str>,
     pub error: Option<JsonError>,
@@ -109,6 +110,7 @@ impl Payload {
             name: name.into(),
             body,
             response: None,
+            inactive: Default::default(),
             pending: None,
             notice: None,
             error,
@@ -133,6 +135,9 @@ impl Payload {
     }
 
     pub fn changed(&mut self) {
+        for response in self.inactive.values_mut() {
+            response.previous = true;
+        }
         self.notice = None;
         if let Some(pending) = &mut self.pending {
             pending.edited = true;

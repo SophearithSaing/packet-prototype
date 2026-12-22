@@ -168,6 +168,7 @@ impl Shell {
                 }
                 let mut next = shell.library.clone();
                 next.entries.retain(|e| !ids.contains(&e.id));
+                next.collection_auth.retain(|id, _| !ids.contains(id));
                 next.tabs.retain(|id| !ids.contains(id));
                 next.recent.retain(|id| !ids.contains(id));
                 next.active = next.active.filter(|id| !ids.contains(id));

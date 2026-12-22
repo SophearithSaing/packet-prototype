@@ -13,3 +13,7 @@ Status: In progress
 **Problem:** Saving a request could leave a password or session cookie in the workspace file.
 
 **Decision:** Save secret references only, use the operating system’s credential store for their values and keep cookie jars in memory.
+
+**Problem:** A remote destination or redirect could receive credentials without the user’s approval.
+
+**Decision:** Require verified HTTPS outside loopback, confirm remote sends and production writes, and return redirects without following them.

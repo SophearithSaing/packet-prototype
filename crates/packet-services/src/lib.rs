@@ -7,25 +7,30 @@ use std::{
     time::{Duration, Instant},
 };
 
-use packet_core::{Format, Method};
+use cookies::SharedJars;
+use packet_core::{Auth, Check, Id, Method, Request, Resolved, Scheme, Target};
 use reqwest::{Client, header::CONTENT_TYPE, redirect, retry};
 use tokio::runtime::{Builder, Runtime};
 use tokio_util::task::AbortOnDropHandle;
-use url::{Host, Url};
+use url::Host;
 
 const MAX_BYTES: usize = 2 * 1024 * 1024;
 
-pub struct LocalClient {
+pub struct HttpClient {
     runtime: Runtime,
     http: Client,
 }
 
-pub struct LocalRequest {
-    url: Url,
-    body: String,
+pub struct Prepared {
+    resolved: Resolved,
     method: Method,
-    format: Format,
+    scope: Option<Id>,
+    omit_cookies: bool,
+    jars: SharedJars,
+    confirmation: Option<String>,
 }
+
+pub struct Authorized(Prepared);
 
 pub struct Reply {
     pub status: String,
@@ -55,36 +60,97 @@ impl Reply {
     }
 }
 
-impl LocalRequest {
+impl Prepared {
     pub fn new(
-        address: &str,
-        method: Method,
-        format: Format,
-        body: String,
-    ) -> Result<Self, &'static str> {
-        let url = Url::parse(address.trim()).map_err(|_| "Enter a complete local HTTP URL.")?;
+        request: &Request,
+        target: Target<'_>,
+        inherited: &Auth,
+        jars: SharedJars,
+    ) -> Check<Self> {
+        request.safe_to_store()?;
+        let url = target.destination(&request.url)?;
         let local = match url.host() {
             Some(Host::Ipv4(ip)) => ip.is_loopback(),
             Some(Host::Ipv6(ip)) => ip.is_loopback(),
             Some(Host::Domain(name)) => name == "localhost",
             None => false,
         };
-        if url.scheme() != "http" || !local {
-            return Err("Only HTTP to localhost, 127.0.0.1 or [::1] is supported.");
+        if url.scheme() != "https" && !local {
+            return Err("Use HTTPS outside localhost and loopback addresses.");
         }
-        if !url.username().is_empty() || url.password().is_some() {
-            return Err("Remove credentials from the URL.");
-        }
+        let resolved = target.resolve(request, inherited)?;
+        let method = request.method;
+        let production = target.environment.is_some_and(|env| env.production);
+        let write = !matches!(method, Method::Get | Method::Head | Method::Options);
+        let auth = if request.fields.auth.scheme == Scheme::Inherit {
+            inherited
+        } else {
+            &request.fields.auth
+        };
+        let query_key = auth.scheme == Scheme::QueryKey;
+        let confirmation = (!local || (production && write) || query_key).then(|| {
+            format!(
+                "{} {} to {} · {}?{}",
+                if production { "Production:" } else { "Send" },
+                method.label(),
+                url.origin().ascii_serialization(),
+                target.environment.map_or("No environment", |env| &env.name),
+                if query_key {
+                    " Query credentials can appear in server logs."
+                } else {
+                    ""
+                }
+            )
+        });
         Ok(Self {
-            url,
-            body,
+            resolved,
             method,
-            format,
+            scope: target.environment.map(|e| e.id),
+            jars,
+            omit_cookies: request.fields.omit_cookies,
+            confirmation,
         })
+    }
+
+    pub fn confirmation(&self) -> Option<&str> {
+        self.confirmation.as_deref()
+    }
+
+    pub fn authorize(self, confirmed: bool) -> Check<Authorized> {
+        if self.confirmation.is_some() && !confirmed {
+            return Err("Cancelled before sending.");
+        }
+        Ok(Authorized(self))
     }
 }
 
-impl LocalClient {
+/// Compose the preview without reading credential values or cookie jars.
+pub fn redacted_command(request: &Request, target: Target<'_>, inherited: &Auth) -> Check<String> {
+    let url = target.destination(&request.url)?;
+    let origin = url.origin().ascii_serialization().replace('\'', "'\\''");
+    let mut command = format!("curl -X {} '{origin}/REDACTED'", request.method.label());
+    let auth = if request.fields.auth.scheme == Scheme::Inherit {
+        inherited
+    } else {
+        &request.fields.auth
+    };
+    if auth.header().is_some() {
+        command.push_str(" -H 'REDACTED: REDACTED'");
+    }
+    for _ in request.fields.headers.iter().filter(|h| h.enabled) {
+        command.push_str(" -H 'REDACTED: REDACTED'");
+    }
+    if request
+        .cases
+        .iter()
+        .any(|c| c.id == request.selected && !c.body.is_empty())
+    {
+        command.push_str(" --data-raw 'REDACTED'");
+    }
+    Ok(command)
+}
+
+impl HttpClient {
     pub fn new() -> Result<Self, &'static str> {
         let runtime = Builder::new_multi_thread()
             .worker_threads(2)
@@ -105,10 +171,10 @@ impl LocalClient {
     /// Dropping the returned future cancels the worker, including a pending body read.
     pub fn send(
         &self,
-        request: LocalRequest,
+        request: Authorized,
     ) -> impl Future<Output = Result<Reply, &'static str>> + use<> {
         let http = self.http.clone();
-        let task = AbortOnDropHandle::new(self.runtime.spawn(execute(http, request)));
+        let task = AbortOnDropHandle::new(self.runtime.spawn(execute(http, request.0)));
         async move { task.await.map_err(|_| "HTTP worker stopped.")? }
     }
 }
@@ -118,28 +184,42 @@ fn describe(error: reqwest::Error) -> &'static str {
     if error.is_timeout() {
         "Request timed out after 30 seconds."
     } else if error.is_connect() {
-        "Could not connect to the local server."
+        "Could not connect. Check the host, DNS and TLS certificate."
     } else {
         "Could not read the HTTP response."
     }
 }
 
-async fn execute(http: Client, request: LocalRequest) -> Result<Reply, &'static str> {
+async fn execute(http: Client, request: Prepared) -> Result<Reply, &'static str> {
     let started = Instant::now();
     let method =
         reqwest::Method::from_bytes(request.method.label().as_bytes()).expect("built-in method");
-    let mut builder = http.request(method, request.url);
-    if !request.body.is_empty() {
-        let content_type = match request.format {
-            Format::Json => "application/json",
-            Format::Text => "text/plain; charset=utf-8",
-            Format::Form | Format::Multipart => return Err("Prepare form fields before sending."),
-        };
-        builder = builder
-            .header(CONTENT_TYPE, content_type)
-            .body(request.body);
+    let Resolved { url, headers, body } = request.resolved;
+    let mut builder = http.request(method, url.clone());
+    for (name, value) in headers {
+        builder = builder.header(name, value);
+    }
+    if !request.omit_cookies {
+        let cookies = request
+            .jars
+            .lock()
+            .map_err(|_| "Cookie jar unavailable.")?
+            .header(request.scope, &url);
+        if !cookies.is_empty() {
+            builder = builder.header(reqwest::header::COOKIE, cookies);
+        }
+    }
+    if !body.is_empty() {
+        builder = builder.body(body);
     }
     let mut response = builder.send().await.map_err(describe)?;
+    if let Ok(mut jars) = request.jars.lock() {
+        for header in response.headers().get_all(reqwest::header::SET_COOKIE) {
+            if let Ok(value) = header.to_str() {
+                jars.receive(request.scope, &url, value);
+            }
+        }
+    }
     let status = response.status().to_string();
     let headers = response
         .headers()
