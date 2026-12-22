@@ -40,7 +40,7 @@ pub struct JsonError {
 }
 
 fn validate(body: &str, format: Format) -> Option<JsonError> {
-    if body.is_empty() || format == Format::Text {
+    if body.is_empty() || format != Format::Json {
         return None;
     }
     serde_json::from_str::<serde_json::Value>(body)
@@ -92,7 +92,7 @@ impl Payload {
         } = case;
         let error = validate(&text, format);
         let body = buffer(text, window, cx);
-        if format == Format::Text {
+        if format != Format::Json {
             body.update(cx, |body, cx| body.set_highlighter("plaintext", cx));
         }
         let changes = cx.subscribe(&body, |workspace, body, event: &InputEvent, cx| {

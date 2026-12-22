@@ -1,3 +1,4 @@
+mod fields;
 mod response;
 mod send;
 mod tabs;
@@ -34,6 +35,7 @@ actions!(
 struct SelectPayload(usize);
 
 pub fn bind_keys(cx: &mut App) {
+    fields::bind_keys(cx);
     response::bind_keys(cx);
     let scope = Some("Workspace");
     cx.bind_keys([
@@ -79,6 +81,7 @@ pub fn bind_keys(cx: &mut App) {
 pub type SharedClient = Rc<OnceCell<Result<HttpClient, &'static str>>>;
 
 pub struct Workspace {
+    table: fields::Table,
     environment: Option<packet_core::Environment>,
     inherited: packet_core::Auth,
     jars: SharedJars,
@@ -159,14 +162,22 @@ impl Workspace {
                 .placeholder("http://localhost:8080/")
                 .default_value(if demo { demo::URL } else { &request.url }.to_owned())
         });
-        let changes = cx.subscribe(&url, |workspace, _, event: &InputEvent, cx| {
-            if matches!(event, InputEvent::Change) {
-                for payload in &mut workspace.payloads {
-                    payload.changed();
+        let mut fields = request.fields.clone();
+        fields.sync_url(&url.read(cx).value());
+        let changes = cx.subscribe_in(
+            &url,
+            window,
+            |workspace, input, event: &InputEvent, window, cx| {
+                if matches!(event, InputEvent::Change) {
+                    workspace.fields.sync_url(&input.read(cx).value());
+                    workspace.table.reset(&workspace.fields, window, cx);
+                    for payload in &mut workspace.payloads {
+                        payload.changed();
+                    }
+                    workspace.edited(cx);
                 }
-                workspace.edited(cx);
-            }
-        });
+            },
+        );
         let payloads = if demo {
             demo::cases(window, cx)
         } else {
@@ -189,10 +200,11 @@ impl Workspace {
         tab_scroll.scroll_to_item(active);
         url.focus_handle(cx).focus(window, cx);
         Self {
+            table: fields::Table::default(),
             environment: None,
             inherited: packet_core::Auth::default(),
             jars: SharedJars::default(),
-            fields: request.fields.clone(),
+            fields,
             tab_focus: cx.focus_handle(),
             response_focus: cx.focus_handle(),
             expanded: false,
@@ -291,6 +303,7 @@ impl Workspace {
     fn select(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(payload) = self.payloads.get(index) {
             self.expanded = false;
+            self.table.page = fields::Page::Body;
             self.rename = None;
             self.active = index;
             self.tab_scroll.scroll_to_item(index);
@@ -337,8 +350,13 @@ impl Workspace {
     }
 
     fn body_pane(&self, cx: &Context<Self>) -> Div {
+        if self.table.page != fields::Page::Body {
+            return self.fields_pane(cx);
+        }
         let case = &self.payloads[self.active];
-        let status = if case.format == Format::Text {
+        let status = if matches!(case.format, Format::Form | Format::Multipart) {
+            div().child("One name=value per line")
+        } else if case.format == Format::Text {
             div().child("Plain text")
         } else if let Some(error) = &case.error {
             let offset = error.offset;
@@ -372,7 +390,7 @@ impl Workspace {
             .on_action(
                 cx.listener(|view, _: &DuplicatePayload, window, cx| view.add(true, window, cx)),
             )
-            .child(bar(48.).child(heading("Body")))
+            .child(self.request_sections(cx))
             .child(self.payload_tabs(cx))
             .child(code(&case.body, "Request body", false))
             .child(metadata().child(status).when(
@@ -456,18 +474,6 @@ fn pane() -> Div {
     div().flex().flex_col().size_full().overflow_hidden()
 }
 
-fn heading(title: &'static str) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .h_full()
-        .border_b_2()
-        .border_color(rgb(FOCUS))
-        .text_color(rgb(ACTIVE))
-        .font_weight(FontWeight::SEMIBOLD)
-        .child(title)
-}
-
 fn metadata() -> Div {
     bar(39.)
         .border_b_0()
@@ -505,6 +511,9 @@ impl Render for Workspace {
         };
         div()
             .key_context("Workspace")
+            .on_action(cx.listener(|view, action: &fields::Section, window, cx| {
+                view.section(action.0, window, cx)
+            }))
             .on_action(cx.listener(Self::inspect))
             .on_action(cx.listener(|view, _: &response::CancelSend, _, cx| view.cancel(cx)))
             .on_action(cx.listener(|view, _: &SendRequest, window, cx| view.send(window, cx)))

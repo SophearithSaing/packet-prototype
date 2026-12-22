@@ -193,7 +193,7 @@ impl Workspace {
                     .on_click(cx.listener(move |view, _, window, cx| view.select(i, window, cx)))
             }));
         let view = cx.weak_entity();
-        let json = self.payloads[self.active].format == Format::Json;
+        let current = self.payloads[self.active].format;
         row.child(tabs)
             .child(
                 button("add")
@@ -206,15 +206,16 @@ impl Workspace {
                     Button::new("format-menu")
                         .ghost()
                         .small()
-                        .label(if json { "JSON" } else { "Text" })
+                        .label(current.label())
                         .dropdown_caret(true)
                         .dropdown_menu(move |mut menu, _, _| {
-                            for (label, format) in [("JSON", Format::Json), ("Text", Format::Text)]
+                            for format in
+                                [Format::Json, Format::Text, Format::Form, Format::Multipart]
                             {
                                 let view = view.clone();
                                 menu = menu.item(
-                                    PopupMenuItem::new(label)
-                                        .checked(json == (format == Format::Json))
+                                    PopupMenuItem::new(format.label())
+                                        .checked(current == format)
                                         .on_click(move |_, _, cx| {
                                             let _ = view.update(cx, |view, cx| {
                                                 if view.payloads[view.active].format != format {

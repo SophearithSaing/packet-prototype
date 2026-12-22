@@ -41,6 +41,11 @@ confirmation even on loopback. Packet skips proxies, retries and redirects.
 The timeout is 30 seconds and
 the response preview limit is 2 MiB. Cancelling cannot undo a server change.
 
+Alt+Q opens Params, Alt+R opens Headers, and Alt+D returns to Body. Query
+values in the table are decoded. Keep repeated fields on separate rows.
+For URL-encoded and multipart text fields, use one `name=value` per line.
+The `<>` button copies a cURL skeleton with path, query, headers and body redacted.
+
 Inspect a response with Alt+B (body), Alt+H (headers), or Alt+C (received
 cookies). Alt+P switches pretty/raw JSON, Alt+F opens Find, Alt+W wraps lines,
 and Alt+X expands the pane. Ctrl+Shift+C copies the original text body or

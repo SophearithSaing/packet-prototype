@@ -9,6 +9,7 @@ name = "packet"
 path = "src/main.rs"
 
 [dependencies]
+url = "2"
 packet-core = { path = "../packet-core" }
 packet-services = { path = "../packet-services" }
 gpui = "=0.3.0"

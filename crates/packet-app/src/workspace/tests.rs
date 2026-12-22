@@ -63,6 +63,34 @@ fn keyboard_send_rejects_remote_hosts_and_invalid_json(cx: &mut TestAppContext) 
 }
 
 #[gpui::test]
+fn query_editor_round_trips_repeated_keys_without_losing_disabled_rows(cx: &mut TestAppContext) {
+    let (workspace, cx) = open_editor(cx, false);
+    cx.simulate_input("http://localhost?x=1&x=2");
+    cx.simulate_keystrokes("alt-q enter");
+    cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-a"
+    } else {
+        "ctrl-a"
+    });
+    cx.simulate_input("a&b");
+    cx.update(|_, cx| {
+        assert_eq!(
+            workspace.read(cx).snapshot(cx).url,
+            "http://localhost?x=a%26b&x=2"
+        )
+    });
+    cx.simulate_keystrokes("escape");
+    cx.update(|_, cx| {
+        assert_eq!(
+            workspace.read(cx).snapshot(cx).url,
+            "http://localhost?x=1&x=2"
+        )
+    });
+    cx.simulate_keystrokes("alt-d");
+    cx.update(|_, cx| assert_eq!(workspace.read(cx).fields.params.len(), 2));
+}
+
+#[gpui::test]
 fn cancelling_production_confirmation_does_not_start_http(cx: &mut TestAppContext) {
     let (workspace, cx) = open_editor(cx, false);
     cx.update(|_, cx| {

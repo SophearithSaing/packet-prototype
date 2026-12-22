@@ -4719,6 +4719,7 @@ dependencies = [
  "packet-services",
  "serde_json",
  "tempfile",
+ "url",
 ]
 
 [[package]]
