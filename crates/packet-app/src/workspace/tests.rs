@@ -146,8 +146,8 @@ fn local_post_returns_to_the_original_case(cx: &mut TestAppContext) {
         status: "200 OK".into(),
         media_type: "application/json".into(),
         elapsed_ms: 1,
-        bytes: 4,
-        text: "true".into(),
+        data: b"true".to_vec(),
+        headers: vec![],
     }))
     .unwrap();
     cx.run_until_parked();
@@ -262,6 +262,81 @@ fn edits_selection_and_undo_belong_to_one_payload(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn inspect_and_copy_original_without_sending_or_editing(cx: &mut TestAppContext) {
+    let (workspace, cx) = setup(cx);
+    let raw = "{\"total\":12}\r\n";
+    cx.update(|window, cx| {
+        workspace.update(cx, |view, cx| {
+            view.payloads[1].set_response(
+                packet_services::Reply {
+                    status: "422 Unprocessable Entity".into(),
+                    elapsed_ms: 12,
+                    media_type: "application/json".into(),
+                    data: raw.as_bytes().to_vec(),
+                    headers: vec![
+                        ("set-cookie".into(), "session=secret; Path=/".into()),
+                        ("x-id".into(), "123".into()),
+                    ],
+                },
+                false,
+                window,
+                cx,
+            );
+            cx.notify();
+        });
+    });
+    let visible = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            workspace.read(cx).payloads[1]
+                .response
+                .as_ref()
+                .unwrap()
+                .body
+                .read(cx)
+                .value()
+                .to_string()
+        })
+    };
+    assert!(visible(cx).contains("\n  \"total\": 12"));
+    let copy = if cfg!(target_os = "macos") {
+        "cmd-shift-c"
+    } else {
+        "ctrl-shift-c"
+    };
+    cx.simulate_keystrokes(copy);
+    assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), raw);
+    cx.simulate_keystrokes("alt-h");
+    assert!(visible(cx).contains("x-id: 123"));
+    assert!(!visible(cx).contains("secret"));
+    cx.simulate_keystrokes("alt-c");
+    assert_eq!(visible(cx), "session=••••");
+    cx.simulate_keystrokes(copy);
+    assert_eq!(
+        cx.read_from_clipboard().unwrap().text().unwrap(),
+        "session=••••"
+    );
+    cx.simulate_keystrokes("alt-b alt-p alt-w alt-x");
+    assert_eq!(visible(cx).trim_end(), raw.trim_end());
+    cx.simulate_keystrokes("alt-f");
+    cx.update(|_, cx| {
+        let view = workspace.read(cx);
+        assert!(view.expanded);
+        assert!(
+            view.payloads[1]
+                .response
+                .as_ref()
+                .unwrap()
+                .body
+                .read(cx)
+                .search_activation_revision()
+                > 0
+        );
+        assert_eq!(view.revision, 0);
+        assert_eq!(view.next_run, 0);
+    });
+}
+
+#[gpui::test]
 fn scrolling_a_large_read_only_response_keeps_request_editable(cx: &mut TestAppContext) {
     let (workspace, cx) = setup(cx);
     let large = "12345\n".repeat(20_000);
@@ -273,8 +348,8 @@ fn scrolling_a_large_read_only_response_keeps_request_editable(cx: &mut TestAppC
                     status: "200 OK".into(),
                     elapsed_ms: 12,
                     media_type: "text/plain".into(),
-                    bytes: large.len(),
-                    text: large.clone(),
+                    data: large.as_bytes().to_vec(),
+                    headers: vec![],
                 },
                 false,
                 window,

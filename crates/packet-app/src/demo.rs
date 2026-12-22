@@ -33,8 +33,11 @@ pub fn cases(window: &mut Window, cx: &mut Context<Workspace>) -> Vec<Payload> {
             status: "200 OK".into(),
             elapsed_ms: 184,
             media_type: "application/json".into(),
-            bytes: body.len(),
-            text: body.into(),
+            data: body.as_bytes().to_vec(),
+            headers: vec![
+                ("content-type".into(), "application/json".into()),
+                ("set-cookie".into(), "region=west; Path=/".into()),
+            ],
         },
         false,
         window,

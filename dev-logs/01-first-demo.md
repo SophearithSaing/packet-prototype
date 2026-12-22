@@ -25,3 +25,7 @@ Status: In progress
 **Problem:** Deleting a collection can remove requests that are still being edited.
 
 **Decision:** Require its request tabs to be closed and show how many items will be removed before confirming.
+
+**Problem:** Formatting a response can change what gets copied.
+
+**Decision:** Keep the original bytes for copying text and mask received cookies until the user reveals them.

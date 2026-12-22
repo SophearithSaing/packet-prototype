@@ -1,5 +1,7 @@
+mod response;
 mod send;
 mod tabs;
+pub use response::Response;
 
 use std::{cell::OnceCell, rc::Rc};
 
@@ -32,6 +34,7 @@ actions!(
 struct SelectPayload(usize);
 
 pub fn bind_keys(cx: &mut App) {
+    response::bind_keys(cx);
     let scope = Some("Workspace");
     cx.bind_keys([
         KeyBinding::new("f2", RenamePayload, Some("Body")),
@@ -76,6 +79,8 @@ pub fn bind_keys(cx: &mut App) {
 pub type SharedClient = Rc<OnceCell<Result<LocalClient, &'static str>>>;
 
 pub struct Workspace {
+    expanded: bool,
+    stacked: bool,
     pub method: Method,
     pub revision: u64,
     url: Entity<InputState>,
@@ -132,6 +137,8 @@ impl Workspace {
         tab_scroll.scroll_to_item(active);
         url.focus_handle(cx).focus(window, cx);
         Self {
+            expanded: false,
+            stacked: false,
             method: request.method,
             revision: 0,
             url,
@@ -207,6 +214,7 @@ impl Workspace {
 
     fn select(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(payload) = self.payloads.get(index) {
+            self.expanded = false;
             self.rename = None;
             self.active = index;
             self.tab_scroll.scroll_to_item(index);
@@ -294,79 +302,6 @@ impl Workspace {
                     )
                 },
             ))
-    }
-
-    fn response_pane(&self, cx: &Context<Self>) -> Div {
-        let header = bar(48.).child(div().font_weight(FontWeight::SEMIBOLD).child("Response"));
-        let case = &self.payloads[self.active];
-        if case.pending.is_some() || case.notice.is_some() || case.response.is_none() {
-            let message = if case.pending.is_some() {
-                "Sending…"
-            } else {
-                case.notice.unwrap_or("No response yet")
-            };
-            return pane().child(header).child(
-                div()
-                    .flex_1()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .px(px(20.))
-                    .text_color(rgb(if case.notice.is_some() { ERROR } else { MUTED }))
-                    .child(message),
-            );
-        }
-        let response = case.response.as_ref().unwrap();
-        let success = response.status.starts_with('2');
-        pane()
-            .child(
-                header
-                    .child(
-                        div()
-                            .rounded(px(4.))
-                            .px(px(9.))
-                            .py(px(4.))
-                            .text_size(px(12.))
-                            .bg(rgb(if success { 0xe2f4e5 } else { 0xffede9 }))
-                            .text_color(rgb(if success { SUCCESS } else { ERROR }))
-                            .child(response.status.clone()),
-                    )
-                    .when(response.previous, |bar| {
-                        bar.child(div().text_size(px(12.)).child("Previous"))
-                    })
-                    .child(
-                        div()
-                            .ml_auto()
-                            .font_family(MONO)
-                            .text_size(px(12.))
-                            .text_color(rgb(MUTED))
-                            .child(format!(
-                                "{} ms  ·  {} B",
-                                response.elapsed_ms, response.bytes
-                            )),
-                    ),
-            )
-            .child(bar(52.).child(heading("Body")))
-            .child(code(&response.body, "Response body", true))
-            .child(
-                metadata().child(response.media_type.clone()).child(
-                    button("wrap")
-                        .child(icon('\u{e25b}'))
-                        .child("Wrap lines")
-                        .when(response.wrap, |button| {
-                            button.bg(rgb(SELECTED)).text_color(rgb(ACTIVE))
-                        })
-                        .on_click(cx.listener(|view, _, window, cx| {
-                            if let Some(result) = &mut view.payloads[view.active].response {
-                                result.wrap = !result.wrap;
-                                result.body.update(cx, |editor, cx| {
-                                    editor.set_soft_wrap(result.wrap, window, cx)
-                                });
-                                cx.notify();
-                            }
-                        })),
-                ),
-            )
     }
 }
 
@@ -460,13 +395,15 @@ fn code(state: &Entity<EditorState>, label: &'static str, readonly: bool) -> Div
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let panes = if window.viewport_size().width < px(940.) {
+        let panes = if self.stacked || window.viewport_size().width < px(1180.) {
             v_resizable("stack")
         } else {
             h_resizable("split")
         };
         div()
             .key_context("Workspace")
+            .on_action(cx.listener(Self::inspect))
+            .on_action(cx.listener(|view, _: &response::CancelSend, _, cx| view.cancel(cx)))
             .on_action(cx.listener(|view, _: &SendRequest, window, cx| view.send(window, cx)))
             .capture_action(cx.listener(
                 |view, action: &gpui_component::input::Enter, window, cx| {
@@ -494,6 +431,17 @@ impl Render for Workspace {
             .text_color(rgb(TEXT))
             .child(
                 bar(82.)
+                    .when(window.viewport_size().width >= px(1180.), |bar| {
+                        bar.child(
+                            button("layout")
+                                .child(if self.stacked { "Split" } else { "Stack" })
+                                .on_click(cx.listener(|view, _, _, cx| {
+                                    view.stacked = !view.stacked;
+                                    view.expanded = false;
+                                    cx.notify();
+                                })),
+                        )
+                    })
                     .child(
                         div()
                             .flex()
@@ -548,11 +496,17 @@ impl Render for Workspace {
                     }),
             )
             .child(
-                div().flex_1().min_h_0().child(
-                    panes
-                        .child(resizable_panel().child(self.body_pane(cx)))
-                        .child(resizable_panel().child(self.response_pane(cx))),
-                ),
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .when(self.expanded, |area| area.child(self.response_pane(cx)))
+                    .when(!self.expanded, |area| {
+                        area.child(
+                            panes
+                                .child(resizable_panel().child(self.body_pane(cx)))
+                                .child(resizable_panel().child(self.response_pane(cx))),
+                        )
+                    }),
             )
             .child(
                 bar(36.)

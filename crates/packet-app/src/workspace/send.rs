@@ -11,9 +11,12 @@ impl Workspace {
             return;
         }
         if case.error.is_some() {
+            self.expanded = false;
             case.body.focus_handle(cx).focus(window, cx);
+            cx.notify();
             return;
         }
+        self.expanded = false;
         let address = self.url.read(cx).value();
         let body = case.body.read(cx).value().to_string();
         let request = match LocalRequest::new(&address, self.method, case.format, body) {

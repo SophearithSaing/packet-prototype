@@ -25,13 +25,32 @@ pub struct LocalRequest {
     format: Format,
 }
 
-#[derive(Debug)]
 pub struct Reply {
     pub status: String,
     pub elapsed_ms: u128,
     pub media_type: String,
-    pub bytes: usize,
-    pub text: String,
+    pub data: Vec<u8>,
+    pub headers: Vec<(String, String)>,
+}
+
+impl Reply {
+    pub fn text(&self) -> Option<&str> {
+        if self
+            .media_type
+            .eq_ignore_ascii_case("application/octet-stream")
+            || self.data.contains(&0)
+        {
+            return None;
+        }
+        std::str::from_utf8(&self.data).ok()
+    }
+
+    pub fn cookies(&self) -> impl Iterator<Item = &str> {
+        self.headers
+            .iter()
+            .filter(|(key, _)| key == "set-cookie")
+            .map(|(_, value)| value.as_str())
+    }
 }
 
 impl LocalRequest {
@@ -119,6 +138,16 @@ async fn execute(http: Client, request: LocalRequest) -> Result<Reply, &'static 
     }
     let mut response = builder.send().await.map_err(describe)?;
     let status = response.status().to_string();
+    let headers = response
+        .headers()
+        .iter()
+        .map(|(key, value)| {
+            (
+                key.as_str().to_owned(),
+                String::from_utf8_lossy(value.as_bytes()).into_owned(),
+            )
+        })
+        .collect();
     let media_type = response
         .headers()
         .get(CONTENT_TYPE)
@@ -133,17 +162,12 @@ async fn execute(http: Client, request: LocalRequest) -> Result<Reply, &'static 
         }
         data.extend_from_slice(&chunk);
     }
-    let bytes = data.len();
-    let text = match String::from_utf8(data) {
-        Ok(text) if !text.contains('\0') => text,
-        _ => format!("Binary response · {bytes} bytes"),
-    };
     Ok(Reply {
         status,
         elapsed_ms: started.elapsed().as_millis(),
         media_type,
-        bytes,
-        text,
+        data,
+        headers,
     })
 }
 

@@ -3,7 +3,7 @@ use gpui_component::input::{EditorState, InputEvent};
 use packet_core::{Case, Format, Id};
 use packet_services::Reply;
 
-use crate::workspace::Workspace;
+use crate::workspace::{Response, Workspace};
 
 pub struct Payload {
     pub id: Id,
@@ -23,20 +23,11 @@ pub struct Pending {
     pub task: Task<()>,
 }
 
-pub struct Response {
-    pub status: SharedString,
-    pub media_type: SharedString,
-    pub elapsed_ms: u128,
-    pub bytes: usize,
-    pub body: Entity<EditorState>,
-    pub previous: bool,
-    pub wrap: bool,
-}
-
 fn buffer(text: String, window: &mut Window, cx: &mut Context<Workspace>) -> Entity<EditorState> {
     cx.new(|cx| {
         EditorState::new(window, cx)
             .language("json")
+            .searchable(true)
             .soft_wrap(false)
             .default_value(text)
     })
@@ -137,14 +128,6 @@ impl Payload {
         window: &mut Window,
         cx: &mut Context<Workspace>,
     ) {
-        self.response = Some(Response {
-            status: reply.status.into(),
-            media_type: reply.media_type.into(),
-            elapsed_ms: reply.elapsed_ms,
-            bytes: reply.bytes,
-            body: buffer(reply.text, window, cx),
-            previous,
-            wrap: false,
-        });
+        self.response = Some(Response::new(reply, previous, window, cx));
     }
 }

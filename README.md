@@ -37,6 +37,12 @@ Ctrl+Enter (Command+Enter on macOS) to send the active payload. The prototype al
 only and skips proxies, retries and redirects. The timeout is 30 seconds and
 the response preview limit is 2 MiB. Cancelling cannot undo a server change.
 
+Inspect a response with Alt+B (body), Alt+H (headers), or Alt+C (received
+cookies). Alt+P switches pretty/raw JSON, Alt+F opens Find, Alt+W wraps lines,
+and Alt+X expands the pane. Ctrl+Shift+C copies the original text body or
+the displayed fields. Cookie values are masked until you choose Reveal.
+Alt+Esc cancels a pending send.
+
 Use `cargo run --locked -- --demo` to open the offline order example. Switch
 payloads with Alt+1–9 (Option on macOS), add with `+`, or duplicate with Ctrl+D
 (Command+D on macOS) while editing a body. Rename the active payload with
