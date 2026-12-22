@@ -4479,6 +4479,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "packet-services"
+version = "0.1.0"
+dependencies = [
+ "futures-lite",
+ "reqwest",
+ "tokio",
+ "tokio-util",
+ "url",
+]
+
+[[package]]
 name = "page_size"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6520,6 +6531,7 @@ dependencies = [
  "bytes",
  "futures-core",
  "futures-sink",
+ "futures-util",
  "libc",
  "pin-project-lite",
  "tokio",

@@ -1,7 +1,11 @@
 # 01 — First demo
 
-Status: Planned
+Status: In progress
 
 **Problem:** Switching payloads could lose edits or show the wrong response.
 
 **Decision:** Keep edits and cursor position per payload, and save its last response separately for each environment.
+
+**Problem:** The first demo needs real HTTP without sending test data to a remote server.
+
+**Decision:** Allow local HTTP only and disable proxies, redirects and automatic retries.
