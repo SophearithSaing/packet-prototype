@@ -1,0 +1,91 @@
+use gpui::{Context, Entity, SharedString, Subscription, Window, prelude::*};
+use gpui_component::input::{EditorState, InputEvent};
+
+use crate::workspace::Workspace;
+
+pub struct Payload {
+    pub name: SharedString,
+    pub body: Entity<EditorState>,
+    pub response: Option<Response>,
+    pub error: Option<String>,
+    _changes: Subscription,
+}
+
+pub struct Response {
+    pub status: SharedString,
+    pub elapsed_ms: u128,
+    pub bytes: usize,
+    pub body: Entity<EditorState>,
+    pub previous: bool,
+    pub wrap: bool,
+}
+
+fn buffer(text: String, window: &mut Window, cx: &mut Context<Workspace>) -> Entity<EditorState> {
+    cx.new(|cx| {
+        EditorState::new(window, cx)
+            .language("json")
+            .soft_wrap(false)
+            .default_value(text)
+    })
+}
+
+fn validate(body: &str) -> Option<String> {
+    if body.is_empty() {
+        return None;
+    }
+    serde_json::from_str::<serde_json::Value>(body)
+        .err()
+        .map(|e| format!("Invalid JSON · Ln {}, Col {}", e.line(), e.column()))
+}
+
+impl Payload {
+    pub fn new(
+        name: impl Into<SharedString>,
+        text: String,
+        window: &mut Window,
+        cx: &mut Context<Workspace>,
+    ) -> Self {
+        let error = validate(&text);
+        let body = buffer(text, window, cx);
+        let changes = cx.subscribe(&body, |workspace, body, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::Change)
+                && let Some(case) = workspace.payloads.iter_mut().find(|p| p.body == body)
+            {
+                case.error = validate(&body.read(cx).value());
+                case.mark_previous();
+                cx.notify();
+            }
+        });
+        Self {
+            name: name.into(),
+            body,
+            response: None,
+            error,
+            _changes: changes,
+        }
+    }
+
+    pub fn mark_previous(&mut self) {
+        if let Some(result) = &mut self.response {
+            result.previous = true;
+        }
+    }
+
+    pub fn set_response(
+        &mut self,
+        status: SharedString,
+        elapsed_ms: u128,
+        text: String,
+        window: &mut Window,
+        cx: &mut Context<Workspace>,
+    ) {
+        self.response = Some(Response {
+            status,
+            elapsed_ms,
+            bytes: text.len(),
+            body: buffer(text, window, cx),
+            previous: false,
+            wrap: false,
+        });
+    }
+}

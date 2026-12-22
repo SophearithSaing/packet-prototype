@@ -16,6 +16,10 @@ sudo apt install build-essential pkg-config libfontconfig-dev libxcb1-dev libxkb
 cargo run --locked
 ```
 
+Use `cargo run --locked -- --demo` to open the offline order example. Switch
+payloads with Alt+1–9 (Option on macOS), add with `+`, or duplicate with Ctrl+D
+(Command+D on macOS) while editing a body. Changes are in memory only.
+
 ## Check a change
 
 ```sh

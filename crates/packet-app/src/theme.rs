@@ -13,6 +13,9 @@ pub const CANVAS: u32 = 0xf6f7f6;
 pub const PAPER: u32 = 0xffffff;
 pub const FOCUS: u32 = 0x007e76;
 pub const ACTIVE: u32 = 0x075e59;
+pub const SELECTED: u32 = 0xd9f1ec;
+pub const SUCCESS: u32 = 0x226936;
+pub const ERROR: u32 = 0xac322c;
 
 macro_rules! asset {
     ($file:literal) => {

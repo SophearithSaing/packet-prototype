@@ -1,0 +1,18 @@
+{
+  "status": "success",
+  "data": {
+    "customer_id": "cus_4821",
+    "currency": "USD",
+    "item_count": 3,
+    "subtotal": 150.00,
+    "discount": {
+      "code": "SAVE20",
+      "amount": 30.00
+    },
+    "shipping": 5.00,
+    "total": 125.00,
+    "available": true,
+    "delivery_days": 4
+  },
+  "warnings": []
+}

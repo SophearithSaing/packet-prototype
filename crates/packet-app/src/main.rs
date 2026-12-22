@@ -1,3 +1,5 @@
+mod demo;
+mod payload;
 mod theme;
 mod workspace;
 
@@ -11,6 +13,7 @@ fn main() {
         .run(|cx| {
             gpui_component::init(cx);
             theme::init(cx);
+            workspace::bind_keys(cx);
             cx.on_window_closed(|cx, _| {
                 if cx.windows().is_empty() {
                     cx.quit();
@@ -22,15 +25,16 @@ fn main() {
 }
 
 fn open_workspace(cx: &mut App) {
+    let demo = std::env::args_os().any(|arg| arg == "--demo");
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::centered(None, size(px(1440.), px(900.)), cx)),
         window_min_size: Some(size(px(640.), px(580.))),
         app_id: Some("Packet".into()),
         ..Default::default()
     };
-    cx.open_window(options, |window, cx| {
+    cx.open_window(options, move |window, cx| {
         window.set_window_title("Packet");
-        let workspace = cx.new(|cx| Workspace::new(window, cx));
+        let workspace = cx.new(|cx| Workspace::new(demo, window, cx));
         cx.new(|cx| Root::new(workspace, window, cx))
     })
     .detach_and_log_err(cx);
