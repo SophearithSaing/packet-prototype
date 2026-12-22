@@ -1,7 +1,7 @@
 # 00 — Window and editor
 
-Status: Planned
+Status: In progress
 
-**Problem:** Some Linux development packages are missing, and we haven't built GPUI on this machine yet.
+**Problem:** This machine has the Linux runtime libraries but lacks several files needed to link GPUI.
 
-**Decision:** Build a small window with two text editors first and install only the packages the build needs.
+**Decision:** Use local Cargo settings to find the installed libraries without changing the system.
