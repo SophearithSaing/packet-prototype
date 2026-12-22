@@ -131,6 +131,7 @@ async fn execute(http: Client, request: LocalRequest) -> Result<Reply, &'static 
         let content_type = match request.format {
             Format::Json => "application/json",
             Format::Text => "text/plain; charset=utf-8",
+            Format::Form | Format::Multipart => return Err("Prepare form fields before sending."),
         };
         builder = builder
             .header(CONTENT_TYPE, content_type)

@@ -4519,7 +4519,11 @@ dependencies = [
 name = "packet-core"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
+ "http",
  "serde",
+ "serde_json",
+ "url",
  "uuid",
 ]
 

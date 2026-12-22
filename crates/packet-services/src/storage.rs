@@ -40,7 +40,7 @@ impl Store {
         if fresh {
             let empty = serde_json::to_string(&Library::default()).map_err(|_| WRITE_ERROR)?;
             let tx = db.unchecked_transaction().map_err(|_| WRITE_ERROR)?;
-            tx.execute_batch("CREATE TABLE workspace (id INTEGER PRIMARY KEY, revision INTEGER NOT NULL, data TEXT NOT NULL); PRAGMA user_version=1;").map_err(|_| WRITE_ERROR)?;
+            tx.execute_batch("CREATE TABLE workspace (id INTEGER PRIMARY KEY, revision INTEGER NOT NULL, data TEXT NOT NULL); PRAGMA user_version=2;").map_err(|_| WRITE_ERROR)?;
             tx.execute("INSERT INTO workspace VALUES (1,0,?1)", [empty])
                 .map_err(|_| WRITE_ERROR)?;
             tx.commit().map_err(|_| WRITE_ERROR)?;
@@ -48,7 +48,7 @@ impl Store {
         let version: i64 = db
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .map_err(|_| READ_ERROR)?;
-        if version != 1 {
+        if !matches!(version, 1 | 2) {
             return Err("Unsupported workspace version. The file was left unchanged.");
         }
         let (revision, data): (i64, String) = db
@@ -72,27 +72,11 @@ impl Store {
     pub fn save(&mut self, library: &Library) -> Result<(), &'static str> {
         library.validate()?;
         for request in library.entries.iter().filter_map(|entry| entry.request()) {
-            if let Ok(url) = url::Url::parse(&request.url)
-                && (!url.username().is_empty()
-                    || url.password().is_some()
-                    || url.query_pairs().any(|(key, _)| {
-                        matches!(
-                            key.to_ascii_lowercase().as_str(),
-                            "access_token"
-                                | "api_key"
-                                | "apikey"
-                                | "api-key"
-                                | "password"
-                                | "token"
-                        )
-                    }))
-            {
-                return Err("Remove credentials from the URL before saving.");
-            }
+            request.safe_to_store()?;
         }
         let data = serde_json::to_string(library).map_err(|_| WRITE_ERROR)?;
-        let rows = self
-            .connection
+        let tx = self.connection.transaction().map_err(|_| WRITE_ERROR)?;
+        let rows = tx
             .execute(
                 "UPDATE workspace SET data=?1, revision=revision+1 WHERE id=1 AND revision=?2",
                 params![data, self.revision],
@@ -101,6 +85,9 @@ impl Store {
         if rows != 1 {
             return Err("Another window changed this workspace. Reopen Packet before saving.");
         }
+        tx.pragma_update(None, "user_version", 2)
+            .map_err(|_| WRITE_ERROR)?;
+        tx.commit().map_err(|_| WRITE_ERROR)?;
         self.revision += 1;
         Ok(())
     }
@@ -110,6 +97,24 @@ impl Store {
 mod tests {
     use super::*;
     use packet_core::{Entry, Kind, Method, Request};
+
+    #[test]
+    fn upgrade_v1_only_when_saving() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("db");
+        let (db, _) = Store::open(&path).unwrap();
+        db.connection.execute_batch(r#"PRAGMA user_version=1; UPDATE workspace SET data='{"entries":[],"tabs":[],"active":null,"recent":[]}';"#).unwrap();
+        let (mut db, library) = Store::open(&path).unwrap();
+        assert_eq!(library, Library::default());
+        let version = |db: &Store| {
+            db.connection
+                .query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+                .unwrap()
+        };
+        assert_eq!(version(&db), 1);
+        db.save(&library).unwrap();
+        assert_eq!(version(&db), 2);
+    }
 
     #[test]
     fn restore_nested_requests_and_reject_stale_writers() {

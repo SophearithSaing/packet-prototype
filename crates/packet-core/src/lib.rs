@@ -1,6 +1,8 @@
 //! Saved templates and navigation. Responses, tasks and editor state stay in memory.
+mod template;
 use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, sync::Arc};
+pub use template::*;
 pub use uuid::Uuid as Id;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,6 +45,8 @@ impl Method {
 pub enum Format {
     Json,
     Text,
+    Form,
+    Multipart,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -55,6 +59,8 @@ pub struct Case {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Request {
+    #[serde(default)]
+    pub fields: Fields,
     pub method: Method,
     pub url: String,
     pub cases: Vec<Case>,
@@ -65,6 +71,7 @@ impl Request {
     pub fn new(method: Method, url: String) -> Self {
         let selected = Id::new_v4();
         Self {
+            fields: Fields::default(),
             method,
             url,
             selected,
@@ -113,6 +120,12 @@ impl Entry {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Library {
+    #[serde(default)]
+    pub environments: Vec<Environment>,
+    #[serde(default)]
+    pub active_environment: Option<Id>,
+    #[serde(default)]
+    pub collection_auth: std::collections::BTreeMap<Id, Auth>,
     pub entries: Vec<Entry>,
     pub tabs: Vec<Id>,
     pub active: Option<Id>,
@@ -141,6 +154,16 @@ impl Library {
     /// Entries are stored parent-first. Requiring a previously seen parent also rejects cycles.
     pub fn validate(&self) -> Result<(), &'static str> {
         let mut ids = HashSet::new();
+        let mut environments = HashSet::new();
+        for env in &self.environments {
+            if !ids.insert(env.id) || !environments.insert(&env.name) {
+                return Err("Environment names and IDs must be unique.");
+            }
+            env.validate()?;
+        }
+        if self.active_environment.is_some_and(|id| !ids.contains(&id)) {
+            return Err("Missing active environment.");
+        }
         let mut names = HashSet::new();
         let mut containers = HashSet::new();
         let mut requests = HashSet::new();

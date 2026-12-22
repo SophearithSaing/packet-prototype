@@ -79,6 +79,7 @@ pub fn bind_keys(cx: &mut App) {
 pub type SharedClient = Rc<OnceCell<Result<LocalClient, &'static str>>>;
 
 pub struct Workspace {
+    fields: packet_core::Fields,
     tab_focus: gpui::FocusHandle,
     response_focus: gpui::FocusHandle,
     expanded: bool,
@@ -139,6 +140,7 @@ impl Workspace {
         tab_scroll.scroll_to_item(active);
         url.focus_handle(cx).focus(window, cx);
         Self {
+            fields: request.fields.clone(),
             tab_focus: cx.focus_handle(),
             response_focus: cx.focus_handle(),
             expanded: false,
@@ -159,6 +161,7 @@ impl Workspace {
 
     pub fn snapshot(&self, cx: &App) -> Request {
         Request {
+            fields: self.fields.clone(),
             method: self.method,
             url: self.url.read(cx).value().to_string(),
             selected: self.payloads[self.active].id,
