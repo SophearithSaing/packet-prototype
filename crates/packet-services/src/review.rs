@@ -325,6 +325,47 @@ mod tests {
     }
 
     #[test]
+    fn validate_the_resolved_json_before_masking_unquoted_values() {
+        struct Scalar(&'static str);
+        impl Credentials for Scalar {
+            fn read(&self, _: Option<Id>, _: Id) -> Check<String> {
+                Ok(self.0.into())
+            }
+            fn write(&self, _: Option<Id>, _: Id, _: &str) -> Check<()> {
+                unreachable!()
+            }
+        }
+        let environments = [
+            env("A", "http://localhost:8000"),
+            env("B", "http://localhost:8001"),
+        ];
+        let selected = environments.each_ref().map(|e| e.id);
+        let mut request = Request::new(Method::Post, "{{base}}".into());
+        request.cases[0].body = r#"{"value":{{token}}}"#.into();
+        let prepare = |value| {
+            Review::prepare(
+                &request,
+                &Auth::default(),
+                &environments,
+                &Scalar(value),
+                SharedJars::default(),
+            )
+        };
+        for value in ["12345", "true"] {
+            let review = prepare(value);
+            review.validate(&selected).unwrap();
+            for row in review.rows() {
+                assert_eq!(row.preview.as_ref().unwrap().body, r#"{"value":REDACTED}"#);
+            }
+            let approved = review.authorize(&selected, true).unwrap();
+            for (_, Authorized(prepared)) in approved {
+                assert_eq!(prepared.resolved.body, format!(r#"{{"value":{value}}}"#));
+            }
+        }
+        assert!(prepare("invalid").validate(&selected).is_err());
+    }
+
+    #[test]
     fn previews_mask_credentials_and_match_the_selected_payload() {
         let mut a = env("A", "http://localhost:8000");
         a.production = true;

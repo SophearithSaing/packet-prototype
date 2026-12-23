@@ -463,6 +463,14 @@ impl Target<'_> {
             .find(|case| case.id == request.selected)
             .ok_or("Select a payload.")?;
         let (body, content_type) = self.body(case, &format!("packet-{}", Id::new_v4()))?;
+        // Only the actual request must parse. A preview can contain an
+        // unquoted REDACTED in place of a number or other JSON value.
+        if case.format == Format::Json
+            && !body.is_empty()
+            && serde_json::from_str::<serde_json::Value>(&body).is_err()
+        {
+            return Err("Invalid JSON after substitution. Check the body or choose Text.");
+        }
         let mut headers = vec![];
         let mut content = false;
         let mut authorization = false;
@@ -538,14 +546,7 @@ impl Target<'_> {
     fn body(&self, case: &Case, boundary: &str) -> Check<(String, String)> {
         let mut content = case.format.content_type().to_owned();
         if matches!(case.format, Format::Json | Format::Text) {
-            let text = self.substitute(&case.body, true)?;
-            if case.format == Format::Json
-                && !text.is_empty()
-                && serde_json::from_str::<serde_json::Value>(&text).is_err()
-            {
-                return Err("Invalid JSON after substitution. Check the body or choose Text.");
-            }
-            return Ok((text, content));
+            return Ok((self.substitute(&case.body, true)?, content));
         }
         let mut result = String::new();
         for line in case.body.lines().filter(|s| !s.is_empty()) {

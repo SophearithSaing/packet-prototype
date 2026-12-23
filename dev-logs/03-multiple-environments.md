@@ -17,3 +17,7 @@ Status: In progress
 **Problem:** The Linux confirmation prompt clipped the destination list and missed keyboard input.
 
 **Decision:** Show the destinations in a scrollable dialog with keyboard focus on Cancel.
+
+**Problem:** Masking a numeric secret made valid JSON fail review.
+
+**Decision:** Validate the resolved payload and use the masked copy only for display.
