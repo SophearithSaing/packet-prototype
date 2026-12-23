@@ -171,6 +171,111 @@ fn prepare(address: &str, method: Method, body: &str) -> Check<Prepared> {
 }
 
 #[test]
+fn network_defaults_are_frozen_and_tls_is_scoped() {
+    for invalid in [
+        "https://example.org",
+        "http://localhost",
+        "https://localhost/login",
+        "https://localhost?secret=1",
+    ] {
+        assert!(local_origin(invalid).is_err());
+    }
+    let mut network = Network {
+        timeout: 1,
+        local_tls_exception: Some(local_origin("https://localhost:8443/").unwrap()),
+        send_cookies: false,
+        ..Default::default()
+    };
+    let jars = SharedJars::default();
+    let mut env = Environment::new("Local");
+    let url = "https://localhost:8443/orders";
+    jars.lock()
+        .unwrap()
+        .receive(Some(env.id), &url.parse().unwrap(), "session=one; Path=/");
+    let prepare = |url: &str, env: &Environment, network: &Network| {
+        Prepared::with_network(
+            &Request::new(Method::Get, url.into()),
+            Target {
+                environment: Some(env),
+                credentials: &Vault,
+            },
+            &Auth::default(),
+            jars.clone(),
+            network,
+        )
+        .unwrap()
+    };
+    let first = prepare(url, &env, &network);
+    network.timeout = 300;
+    network.send_cookies = true;
+    assert_eq!(first.timeout, Duration::from_secs(1));
+    assert!(first.cookies.is_none() && first.local_exception && first.authorize(false).is_err());
+    assert_eq!(
+        prepare(url, &env, &network).cookies.as_deref(),
+        Some("session=one")
+    );
+    assert!(!prepare("https://localhost:8444", &env, &network).local_exception);
+    env.production = true;
+    assert!(!prepare(url, &env, &network).local_exception);
+}
+
+#[test]
+fn enabled_redirects_stop_at_origin_boundary() {
+    let server = TcpListener::bind("127.0.0.1:0").unwrap();
+    let other = TcpListener::bind("127.0.0.1:0").unwrap();
+    other.set_nonblocking(true).unwrap();
+    let location = other.local_addr().unwrap();
+    let request = Request::new(
+        Method::Get,
+        format!("http://{}/one", server.local_addr().unwrap()),
+    );
+    let prepared = Prepared::with_network(
+        &request,
+        Target {
+            environment: None,
+            credentials: &Vault,
+        },
+        &Auth::default(),
+        Default::default(),
+        &Network {
+            follow_redirects: true,
+            timeout: 3,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!(prepared.redirects);
+    let worker = thread::spawn(move || {
+        for (path, next) in [
+            ("/one", "/two".to_owned()),
+            ("/two", format!("http://{location}/")),
+        ] {
+            let (mut stream, _) = server.accept().unwrap();
+            let lines = BufReader::new(&mut stream)
+                .lines()
+                .map(Result::unwrap)
+                .take_while(|line| !line.is_empty())
+                .collect::<Vec<_>>();
+            assert!(lines[0].contains(path));
+            assert!(
+                !lines
+                    .iter()
+                    .any(|h| h.starts_with("cookie:") || h.starts_with("referer:"))
+            );
+            write!(stream,"HTTP/1.1 302 Found\r\nLocation: {next}\r\nSet-Cookie: id=1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+        }
+    });
+    let client = HttpClient::new().unwrap();
+    let reply = block_on(client.send(prepared.authorize(false).unwrap())).unwrap();
+    assert!(reply.status.starts_with("302"));
+    worker.join().unwrap();
+    assert_eq!(
+        other.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+}
+
+#[test]
 fn restrict_destinations_before_dispatch() {
     for address in [
         "http://localhost:1234",

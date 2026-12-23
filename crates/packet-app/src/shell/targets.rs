@@ -60,6 +60,7 @@ impl Shell {
         let focus = cx.focus_handle();
         let panel = cx.new(|cx| {
             let mut panel = Panel {
+                network: self.library.preferences.network.clone(),
                 shell,
                 current: (snapshot != current).then_some(current),
                 snapshot,
@@ -98,6 +99,7 @@ impl Shell {
 }
 
 pub(super) struct Panel {
+    network: packet_core::Network,
     shell: WeakEntity<Shell>,
     snapshot: Snapshot,
     current: Option<Snapshot>,
@@ -140,13 +142,15 @@ impl Panel {
             .cases
             .retain(|case| case.id == snapshot.request.selected);
         let environments = self.environments.clone();
+        let network = self.network.clone();
         let task = cx.background_spawn(async move {
-            Review::prepare(
+            Review::with_network(
                 &snapshot.request,
                 &snapshot.inherited,
                 &environments,
                 &Vault,
                 jars,
+                &network,
             )
         });
         // Replacing this task also drops the previous completion callback.
@@ -572,7 +576,11 @@ impl Render for Panel {
             .child(list)
             .child(
                 div().text_color(rgb(MUTED)).child(
-                    "Each request uses its environment’s variables, credentials and cookies.",
+                    if self.network.send_cookies && !self.snapshot.request.fields.omit_cookies {
+                        "Each request uses its environment’s variables, credentials and cookies."
+                    } else {
+                        "Each request uses its environment’s variables and credentials. Cookies are off."
+                    },
                 ),
             )
             .when_some(warning, |panel, detail| {

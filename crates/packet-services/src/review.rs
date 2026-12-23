@@ -63,6 +63,24 @@ impl Review {
         credentials: &dyn Credentials,
         jars: SharedJars,
     ) -> Self {
+        Self::with_network(
+            request,
+            inherited,
+            environments,
+            credentials,
+            jars,
+            &Default::default(),
+        )
+    }
+
+    pub fn with_network(
+        request: &Request,
+        inherited: &Auth,
+        environments: &[Environment],
+        credentials: &dyn Credentials,
+        jars: SharedJars,
+        network: &packet_core::Network,
+    ) -> Self {
         let query_key = request.fields.effective_auth(inherited).scheme == Scheme::QueryKey;
         let multipart = request
             .cases
@@ -92,35 +110,38 @@ impl Review {
                     endpoints: Default::default(),
                 };
                 row.preview =
-                    Prepared::new(request, target, inherited, jars.clone()).and_then(|prepared| {
-                        let boundary = if multipart {
-                            prepared
-                                .resolved
-                                .headers
-                                .iter()
-                                .find(|(name, _)| name == "content-type")
-                                .and_then(|(_, value)| value.to_str().ok()?.split_once("boundary="))
-                                .map(|(_, b)| b)
-                                .ok_or("Missing multipart boundary.")?
-                        } else {
-                            ""
-                        };
-                        let mut preview = env.preview(request, inherited, boundary)?;
-                        if prepared
-                            .cookies
-                            .as_ref()
-                            .is_some_and(|cookies| !cookies.is_empty())
-                        {
-                            preview.headers.push(("Cookie".into(), "REDACTED".into()));
-                        }
-                        // Credentials alone must never distinguish two destinations.
-                        row.endpoints = [
-                            endpoint(prepared.resolved.url.clone(), query_key),
-                            endpoint(preview.url.clone(), query_key),
-                        ];
-                        row.prepared = Some(prepared);
-                        Ok(preview)
-                    });
+                    Prepared::with_network(request, target, inherited, jars.clone(), network)
+                        .and_then(|prepared| {
+                            let boundary = if multipart {
+                                prepared
+                                    .resolved
+                                    .headers
+                                    .iter()
+                                    .find(|(name, _)| name == "content-type")
+                                    .and_then(|(_, value)| {
+                                        value.to_str().ok()?.split_once("boundary=")
+                                    })
+                                    .map(|(_, b)| b)
+                                    .ok_or("Missing multipart boundary.")?
+                            } else {
+                                ""
+                            };
+                            let mut preview = env.preview(request, inherited, boundary)?;
+                            if prepared
+                                .cookies
+                                .as_ref()
+                                .is_some_and(|cookies| !cookies.is_empty())
+                            {
+                                preview.headers.push(("Cookie".into(), "REDACTED".into()));
+                            }
+                            // Credentials alone must never distinguish two destinations.
+                            row.endpoints = [
+                                endpoint(prepared.resolved.url.clone(), query_key),
+                                endpoint(preview.url.clone(), query_key),
+                            ];
+                            row.prepared = Some(prepared);
+                            Ok(preview)
+                        });
                 row
             })
             .collect();
@@ -215,7 +236,12 @@ impl Review {
                 } else {
                     &dest.origin
                 };
-                format!("{label}{} ({origin})", dest.name)
+                let tls = if row.prepared.as_ref().is_some_and(|p| p.local_exception) {
+                    " · TLS verification off"
+                } else {
+                    ""
+                };
+                format!("{label}{} ({origin}){tls}", dest.name)
             })
             .collect::<Vec<_>>()
             .join(", ");

@@ -125,6 +125,8 @@ impl Entry {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Library {
     #[serde(default)]
+    pub preferences: Preferences,
+    #[serde(default)]
     pub environments: Vec<Environment>,
     #[serde(default)]
     pub active_environment: Option<Id>,
@@ -134,6 +136,58 @@ pub struct Library {
     pub tabs: Vec<Id>,
     pub active: Option<Id>,
     pub recent: Vec<Id>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Preferences {
+    pub restore_tabs: bool,
+    pub font_size: u8,
+    pub send_key: Option<String>,
+    pub review_key: Option<String>,
+    pub network: Network,
+}
+
+impl Default for Preferences {
+    fn default() -> Self {
+        Self {
+            restore_tabs: true,
+            font_size: 14,
+            send_key: None,
+            review_key: None,
+            network: Network::default(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Network {
+    pub timeout: u16,
+    pub follow_redirects: bool,
+    pub send_cookies: bool,
+    #[serde(skip)]
+    pub local_tls_exception: Option<String>,
+}
+
+impl Default for Network {
+    fn default() -> Self {
+        Self {
+            timeout: 30,
+            follow_redirects: false,
+            send_cookies: true,
+            local_tls_exception: None,
+        }
+    }
+}
+
+impl Network {
+    pub fn validate(&self) -> Check<()> {
+        if !(1..=300).contains(&self.timeout) {
+            return Err("Timeout must be 1–300 seconds.");
+        }
+        Ok(())
+    }
 }
 
 impl Library {
@@ -157,6 +211,10 @@ impl Library {
 
     /// Entries are stored parent-first. Requiring a previously seen parent also rejects cycles.
     pub fn validate(&self) -> Result<(), &'static str> {
+        self.preferences.network.validate()?;
+        if !(12..=22).contains(&self.preferences.font_size) {
+            return Err("Editor size must be 12–22 px.");
+        }
         let mut ids = HashSet::new();
         let mut environments = HashSet::new();
         for env in &self.environments {

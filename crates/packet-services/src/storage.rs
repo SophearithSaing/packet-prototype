@@ -41,7 +41,7 @@ impl Store {
         if fresh {
             let empty = serde_json::to_string(&Library::default()).map_err(|_| WRITE_ERROR)?;
             let tx = db.unchecked_transaction().map_err(|_| WRITE_ERROR)?;
-            tx.execute_batch("CREATE TABLE workspace (id INTEGER PRIMARY KEY, revision INTEGER NOT NULL, data TEXT NOT NULL); PRAGMA user_version=2;").map_err(|_| WRITE_ERROR)?;
+            tx.execute_batch("CREATE TABLE workspace (id INTEGER PRIMARY KEY, revision INTEGER NOT NULL, data TEXT NOT NULL); PRAGMA user_version=3;").map_err(|_| WRITE_ERROR)?;
             tx.execute("INSERT INTO workspace VALUES (1,0,?1)", [empty])
                 .map_err(|_| WRITE_ERROR)?;
             tx.commit().map_err(|_| WRITE_ERROR)?;
@@ -49,7 +49,7 @@ impl Store {
         let version: i64 = db
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .map_err(|_| READ_ERROR)?;
-        if !matches!(version, 1 | 2) {
+        if !matches!(version, 1..=3) {
             return Err("Unsupported workspace version. The file was left unchanged.");
         }
         let (revision, data): (i64, String) = db
@@ -87,7 +87,7 @@ impl Store {
         if rows != 1 {
             return Err("Another window changed this workspace. Reopen Packet before saving.");
         }
-        tx.pragma_update(None, "user_version", 2)
+        tx.pragma_update(None, "user_version", 3)
             .map_err(|_| WRITE_ERROR)?;
         tx.commit().map_err(|_| WRITE_ERROR)?;
         self.revision += 1;
@@ -115,7 +115,24 @@ mod tests {
         };
         assert_eq!(version(&db), 1);
         db.save(&library).unwrap();
-        assert_eq!(version(&db), 2);
+        assert_eq!(version(&db), 3);
+    }
+
+    #[test]
+    fn preferences_validate_on_save_and_tls_exceptions_expire() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("db");
+        let (mut db, mut library) = Store::open(&path).unwrap();
+        for timeout in [0, 301] {
+            library.preferences.network.timeout = timeout;
+            assert!(db.save(&library).is_err());
+        }
+        library.preferences.network.timeout = 300;
+        library.preferences.network.local_tls_exception = Some("https://localhost".into());
+        library.preferences.restore_tabs = false;
+        db.save(&library).unwrap();
+        library.preferences.network.local_tls_exception = None;
+        assert_eq!(Store::open(&path).unwrap().1, library);
     }
 
     #[test]

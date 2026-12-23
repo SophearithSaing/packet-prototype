@@ -305,7 +305,8 @@ impl Workspace {
         if let Some(name) = self.effective_auth().header() {
             values.push((name.to_owned(), "••••••••".into()));
         }
-        if !self.fields.omit_cookies
+        if self.preferences.network.send_cookies
+            && !self.fields.omit_cookies
             && let Ok(url) = self.destination(cx)
             && let Ok(jars) = self.jars.lock()
             && !jars
@@ -412,12 +413,17 @@ impl Workspace {
             .child(
                 metadata().child("Shared by all payloads").child(
                     button("omit-cookies")
-                        .child(if self.fields.omit_cookies {
+                        .child(if !self.preferences.network.send_cookies {
+                            "Cookies disabled in Settings"
+                        } else if self.fields.omit_cookies {
                             "Cookies off"
                         } else {
                             "Cookies on"
                         })
                         .on_click(cx.listener(|view, _, window, cx| {
+                            if !view.preferences.network.send_cookies {
+                                return;
+                            }
                             view.fields.omit_cookies = !view.fields.omit_cookies;
                             view.sync_fields(Page::Headers, window, cx);
                         })),

@@ -66,9 +66,10 @@ impl Workspace {
         let inherited = self.inherited.clone();
         let jars = self.jars.clone();
         let history = self.history.clone();
+        let network = self.preferences.network.clone();
         let executor = cx.background_executor().clone();
         let prepare = cx.background_spawn(async move {
-            let prepared = Prepared::new(
+            let prepared = Prepared::with_network(
                 &request,
                 Target {
                     environment: environment.as_ref(),
@@ -76,6 +77,7 @@ impl Workspace {
                 },
                 &inherited,
                 jars,
+                &network,
             )?;
             Ok::<_, &'static str>((prepared, request, environment, inherited))
         });
@@ -91,7 +93,7 @@ impl Workspace {
                         window.prompt(
                             PromptLevel::Warning,
                             message,
-                            Some("This sends the selected payload. Redirects are disabled."),
+                            Some("This sends the selected payload. Cross-origin redirects are blocked."),
                             &[PromptButton::cancel("Cancel"), PromptButton::new("Send")],
                             cx,
                         )

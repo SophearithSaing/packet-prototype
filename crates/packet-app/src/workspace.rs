@@ -82,6 +82,7 @@ pub fn bind_keys(cx: &mut App) {
 pub type SharedClient = Rc<OnceCell<Result<HttpClient, &'static str>>>;
 
 pub struct Workspace {
+    preferences: packet_core::Preferences,
     pub history: Option<(packet_services::history::History, String)>,
     pub history_warning: Option<String>,
     history_error: Option<&'static str>,
@@ -116,7 +117,7 @@ impl Workspace {
     }
 
     pub fn cookies_changed(&mut self, scope: Option<Id>, cx: &mut Context<Self>) {
-        if !self.fields.omit_cookies {
+        if !self.fields.omit_cookies && self.preferences.network.send_cookies {
             for case in &mut self.payloads {
                 if scope == self.environment.as_ref().map(|env| env.id) {
                     if let Some(reply) = &mut case.response {
@@ -168,6 +169,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.jars = jars.clone();
+        self.preferences = library.preferences.clone();
         self.auth_panel.collection = library.collection(parent).map(|e| e.name.clone());
         let environment = library.environment().cloned();
         let inherited = library
@@ -268,6 +270,7 @@ impl Workspace {
         url.focus_handle(cx).focus(window, cx);
         Self {
             history: None,
+            preferences: Default::default(),
             history_warning: None,
             history_error: None,
             auth_panel: auth::Panel::new(&request.fields.auth, window, cx),

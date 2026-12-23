@@ -10,7 +10,7 @@ use std::{
 };
 
 use cookies::SharedJars;
-use packet_core::{Auth, Check, Id, Method, Request, Resolved, Target};
+use packet_core::{Auth, Check, Id, Method, Network, Request, Resolved, Target};
 use reqwest::{Client, header::CONTENT_TYPE, redirect, retry};
 use tokio::runtime::{Builder, Runtime};
 use tokio_util::task::AbortOnDropHandle;
@@ -24,6 +24,9 @@ pub struct HttpClient {
 }
 
 pub struct Prepared {
+    timeout: Duration,
+    redirects: bool,
+    local_exception: bool,
     resolved: Resolved,
     method: Method,
     scope: Option<Id>,
@@ -62,6 +65,31 @@ impl Reply {
     }
 }
 
+fn loopback(url: &url::Url) -> bool {
+    match url.host() {
+        Some(Host::Ipv4(ip)) => ip.is_loopback(),
+        Some(Host::Ipv6(ip)) => ip.is_loopback(),
+        Some(Host::Domain(name)) => name == "localhost",
+        None => false,
+    }
+}
+
+pub fn local_origin(input: &str) -> Check<String> {
+    let error = "Enter an HTTPS loopback origin, e.g. https://localhost:8443.";
+    let url = url::Url::parse(input.trim()).map_err(|_| error)?;
+    if url.scheme() != "https"
+        || !loopback(&url)
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.path() != "/"
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        return Err(error);
+    }
+    Ok(url.origin().ascii_serialization())
+}
+
 impl Prepared {
     pub fn new(
         request: &Request,
@@ -69,14 +97,20 @@ impl Prepared {
         inherited: &Auth,
         jars: SharedJars,
     ) -> Check<Self> {
+        Self::with_network(request, target, inherited, jars, &Network::default())
+    }
+
+    pub fn with_network(
+        request: &Request,
+        target: Target<'_>,
+        inherited: &Auth,
+        jars: SharedJars,
+        network: &Network,
+    ) -> Check<Self> {
+        network.validate()?;
         request.safe_to_store()?;
         let url = target.destination(&request.url)?;
-        let local = match url.host() {
-            Some(Host::Ipv4(ip)) => ip.is_loopback(),
-            Some(Host::Ipv6(ip)) => ip.is_loopback(),
-            Some(Host::Domain(name)) => name == "localhost",
-            None => false,
-        };
+        let local = loopback(&url);
         if url.scheme() != "https" && !local {
             return Err("Use HTTPS outside localhost and loopback addresses.");
         }
@@ -86,7 +120,7 @@ impl Prepared {
         let write = method.is_write();
         let query_key = resolved.query_credentials;
         let scope = target.environment.map(|env| env.id);
-        let cookies = if request.fields.omit_cookies {
+        let cookies = if request.fields.omit_cookies || !network.send_cookies {
             None
         } else {
             Some(
@@ -95,21 +129,41 @@ impl Prepared {
                     .header(scope, &resolved.url),
             )
         };
-        let confirmation = (!local || (production && write) || query_key).then(|| {
-            format!(
-                "{} {} to {} · {}?{}",
-                if production { "Production:" } else { "Send" },
-                method.label(),
-                url.origin().ascii_serialization(),
-                target.environment.map_or("No environment", |env| &env.name),
-                if query_key {
-                    " Query credentials can appear in server logs."
-                } else {
-                    ""
-                }
-            )
-        });
+        let local_exception = local
+            && !production
+            && url.scheme() == "https"
+            && network.local_tls_exception.as_ref() == Some(&url.origin().ascii_serialization());
+        let redirects = network.follow_redirects
+            && matches!(method, Method::Get | Method::Head)
+            && resolved.body.is_empty()
+            && !query_key
+            && resolved.headers.is_empty()
+            && cookies.as_ref().is_none_or(String::is_empty)
+            && !local_exception;
+        let mut confirmation = (!local || (production && write) || query_key || local_exception)
+            .then(|| {
+                format!(
+                    "{} {} to {} · {}?{}",
+                    if production { "Production:" } else { "Send" },
+                    method.label(),
+                    url.origin().ascii_serialization(),
+                    target.environment.map_or("No environment", |env| &env.name),
+                    if query_key {
+                        " Query credentials can appear in server logs."
+                    } else {
+                        ""
+                    }
+                )
+            });
+        if local_exception {
+            confirmation
+                .get_or_insert_default()
+                .push_str(" TLS verification is off for this local origin.");
+        }
         Ok(Self {
+            timeout: Duration::from_secs(network.timeout.into()),
+            redirects,
+            local_exception,
             resolved,
             method,
             scope,
@@ -169,12 +223,7 @@ impl HttpClient {
             .enable_all()
             .build()
             .map_err(|_| "Could not start the HTTP worker.")?;
-        let http = Client::builder()
-            .no_proxy()
-            .resolve("localhost", (Ipv4Addr::LOCALHOST, 0).into())
-            .redirect(redirect::Policy::none())
-            .retry(retry::never())
-            .timeout(Duration::from_secs(30))
+        let http = transport()
             .build()
             .map_err(|_| "Could not start the HTTP client.")?;
         Ok(Self { runtime, http })
@@ -191,12 +240,21 @@ impl HttpClient {
     }
 }
 
+fn transport() -> reqwest::ClientBuilder {
+    Client::builder()
+        .no_proxy()
+        .resolve("localhost", (Ipv4Addr::LOCALHOST, 0).into())
+        .redirect(redirect::Policy::none())
+        .retry(retry::never())
+        .referer(false)
+}
+
 fn describe(error: reqwest::Error) -> &'static str {
     use std::error::Error;
 
     // Never pass reqwest's error string to the UI: it can contain the full URL.
     if error.is_timeout() {
-        "Request timed out after 30 seconds."
+        "Request timed out."
     } else if error.is_connect() {
         let https = error.url().is_some_and(|url| url.scheme() == "https");
         let mut cause = error.source();
@@ -228,6 +286,15 @@ fn describe(error: reqwest::Error) -> &'static str {
 
 async fn execute(http: Client, request: Prepared) -> Result<Reply, &'static str> {
     let started = Instant::now();
+    // Never reuse a connection with relaxed TLS for any other request.
+    let http = if request.local_exception {
+        transport()
+            .danger_accept_invalid_certs(true)
+            .build()
+            .map_err(|_| "Could not start local TLS client.")?
+    } else {
+        http
+    };
     if request.cookies.is_some() {
         let jars = request.jars.lock().map_err(|_| "Cookie jar unavailable.")?;
         request.check_cookies(&jars)?;
@@ -237,7 +304,9 @@ async fn execute(http: Client, request: Prepared) -> Result<Reply, &'static str>
     let Resolved {
         url, headers, body, ..
     } = request.resolved;
-    let mut builder = http.request(method, url.clone());
+    let mut builder = http
+        .request(method.clone(), url.clone())
+        .timeout(request.timeout);
     for (name, value) in headers {
         builder = builder.header(name, value);
     }
@@ -253,12 +322,42 @@ async fn execute(http: Client, request: Prepared) -> Result<Reply, &'static str>
         builder = builder.body(body);
     }
     let mut response = builder.send().await.map_err(describe)?;
-    if let Ok(mut jars) = request.jars.lock() {
-        for header in response.headers().get_all(reqwest::header::SET_COOKIE) {
-            if let Ok(value) = header.to_str() {
-                jars.receive(request.scope, &url, value);
+    for hop in 0..=5 {
+        if let Ok(mut jars) = request.jars.lock() {
+            for header in response.headers().get_all(reqwest::header::SET_COOKIE) {
+                if let Ok(value) = header.to_str() {
+                    jars.receive(request.scope, response.url(), value);
+                }
             }
         }
+        if !request.redirects
+            || hop == 5
+            || !matches!(response.status().as_u16(), 301 | 302 | 303 | 307 | 308)
+        {
+            break;
+        }
+        let Some(next) = response
+            .headers()
+            .get(reqwest::header::LOCATION)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|s| response.url().join(s).ok())
+        else {
+            break;
+        };
+        if next.origin() != url.origin() || !next.username().is_empty() || next.password().is_some()
+        {
+            break;
+        }
+        let remaining = request
+            .timeout
+            .checked_sub(started.elapsed())
+            .ok_or("Request timed out.")?;
+        response = http
+            .request(method.clone(), next)
+            .timeout(remaining)
+            .send()
+            .await
+            .map_err(describe)?;
     }
     let status = response.status().to_string();
     let headers = response
