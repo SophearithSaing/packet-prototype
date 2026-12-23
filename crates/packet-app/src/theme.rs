@@ -31,7 +31,7 @@ pub fn init(cx: &mut App) {
         .add_fonts(vec![
             Cow::Borrowed(include_bytes!("../assets/InterVariable.ttf")),
             Cow::Borrowed(asset!("fonts/JetBrainsMono-Variable.ttf")),
-            Cow::Borrowed(asset!("icons/symbols.ttf")),
+            Cow::Borrowed(asset!("icons/symbols-a3b740c3.ttf")),
         ])
         .expect("Could not register Packet fonts");
 

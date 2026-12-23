@@ -1,6 +1,10 @@
 # 05 — Explorer and request search
 
-Status: Planned
+Status: In progress
+
+**Problem:** The updated handoff renamed the symbol font and broke compilation.
+
+**Decision:** Embed the new font from the handoff so the explorer and collection menus can use its added icons.
 
 **Problem:** Finding a saved request in a collapsed folder requires knowing where it lives.
 
