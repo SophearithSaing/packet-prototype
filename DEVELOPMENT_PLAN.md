@@ -80,7 +80,57 @@ Screens: [History](packet-handoff/source/screens/history/notes.md) · [Palette](
 - Search local labels and paths only. Route palette actions through the same contextual actions as menus and shortcuts. Explain unavailable actions. Multi-send always opens review.
 - Save startup behavior, editor size, shortcut overrides and future network defaults. Reject conflicting bindings and timeouts outside 1–300 seconds. Limit any TLS exception to explicitly confirmed local development hosts for the session. Preserve edits on save failure.
 
-**Exit:** A keyboard-only walkthrough reaches all 12 screens. Shortcut changes update hints everywhere. History inspection and session restore never dispatch network traffic.
+**Exit:** A keyboard-only walkthrough reaches the original 12 screens. Shortcut changes update hints everywhere. History inspection and session restore never dispatch network traffic.
+
+### 5. Update the explorer and add request search
+
+Screens: [Request](packet-handoff/source/screens/request/notes.md) · [Search requests](packet-handoff/source/screens/search/notes.md) · [Palette](packet-handoff/source/screens/palette/notes.md)
+
+- Restore the build with the updated Material Symbols font. Add the collection menu and mark the active request with a teal bar on the folder guide. Keep keyboard focus visually distinct.
+- Open search with Primary+P, the explorer search control, `/` in the explorer or a query carried over from the palette. Show recent requests for an empty query. Search saved names and redacted path templates across collapsed folders. Exclude query values, headers, bodies, tokens and environment values.
+- Rank name matches first and break ties by recency. Support sorting by name or recency, combined method and collection filters, and stable selection by request ID.
+
+**Exit:** Build and launch on Linux. Find a request in a collapsed folder, open it with Enter and reveal it with Primary+Enter without replacing the active editor. Verify Escape restores focus, private fixture values never match and search actions send nothing.
+
+### 6. Import collections
+
+Screens: [Import collection](packet-handoff/source/screens/import-collection/notes.md) · [Empty workspace](packet-handoff/source/screens/empty/notes.md) · [Palette](packet-handoff/source/screens/palette/notes.md)
+
+- Open import from the empty workspace, collection menu, palette or Primary+Shift+I. Accept one local file by picker or drop. Detect Postman Collection v2.1 JSON or OpenAPI 3.0/3.1 JSON or YAML off the UI thread.
+- Preserve Postman folders, request fields and compatible auth references. Group OpenAPI operations by first tag, support server selection or `{{base_url}}`, and turn named body examples into payload tabs. Resolve only references within the document.
+- Preview counts, skipped items and missing variables. Ignore embedded credentials and never execute scripts. Validate the collection name and usable requests before creating a new collection in one transaction.
+
+**Exit:** Import fixtures for each format and reopen them after restart. Verify malformed input, duplicate names, cancellation and failed writes leave existing data intact. Check that import makes no network calls and stores no embedded credentials.
+
+### 7. Export collections
+
+Screens: [Export collection](packet-handoff/source/screens/export-collection/notes.md) · [Request](packet-handoff/source/screens/request/notes.md) · [Palette](packet-handoff/source/screens/palette/notes.md)
+
+- Export a saved collection from its menu or the palette. Prompt before including unsaved edits. Preview the exact redacted file, flag possible inline secrets and explain unsupported settings.
+- Preserve folders in Postman v2.1 JSON and offer one request per payload or just the active payload. For OpenAPI 3.0/3.1 JSON or YAML, map folders to tags and payloads to named examples. Resolve method/path conflicts and validate against the selected version before writing.
+- Keep variable placeholders. Exclude credentials, tokens, cookies, history and environment values. Use native Save As, confirm replacement and preserve selections on failure or cancellation.
+
+**Exit:** Validate and reimport representative exports in each format. Check the expected folder, operation and payload mappings, compare preview with file contents and verify private fixture values are absent. Cancelling replacement preserves the original file.
+
+### 8. Generate JWTs per environment
+
+Screens: [Authentication](packet-handoff/source/screens/auth/notes.md) · [Generate JWT](packet-handoff/source/screens/jwt/notes.md) · [Target review](packet-handoff/source/screens/targets/notes.md)
+
+- Keep the JSON claims editor separate from HTTP bodies. Use an established JWT library for local HS256, HS384 and HS512 signing. Resolve signing keys from the OS credential store or secret variables and validate key length for the chosen algorithm.
+- Resolve claims per environment. Default automatic expiration to 15 minutes from signing and respect explicit numeric `exp` values. Mask previews, support temporary reveal and explicit copy, and invalidate stale previews.
+- Validate every selected target before dispatch. Sign separately for each destination and supply one Bearer header. Export JWT auth as bearer auth without signing material.
+
+**Exit:** Verify signatures and expiration with test keys and a controlled clock. A missing key or invalid claims on one selected target block the whole run. Preview and copy send nothing. Check history, logs, search and exports for signing keys and generated tokens.
+
+### 9. Add optional Vim editing
+
+Screens: [Vim mode](packet-handoff/source/screens/vim/notes.md) · [Settings](packet-handoff/source/screens/settings/notes.md) · [Palette](packet-handoff/source/screens/palette/notes.md) · [Generate JWT](packet-handoff/source/screens/jwt/notes.md)
+
+- Persist one preference shared by Settings and the palette, off by default. Apply it only to editable JSON and text bodies and JWT claims. Show the mode, cursor shape, contextual hints and searchable shortcuts.
+- Implement the handoff keymap for Normal, Insert, Visual, search and command prompts. Support counts, motions, text objects, undo, redo and repeat. Keep command history and yanked text out of persistent storage.
+- Cancel pending commands on focus changes and preserve each buffer's cursor, scroll and undo history. F6 leaves the editor. Suspend send shortcuts in prompts and retain existing safeguards for explicit sends.
+
+**Exit:** Change a quoted value with `ci"`, undo it in one step, switch payloads mid-command and verify independent editor state. Test `:w`, search, focus changes and ordinary typing with Vim disabled. No Vim command sends a request. Complete a keyboard-only walkthrough of all 17 screens.
 
 ## Verification throughout development
 
