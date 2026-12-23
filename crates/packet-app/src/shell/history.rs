@@ -721,6 +721,8 @@ impl Shell {
             .text_color(rgb(TEXT))
             .text_size(px(14.))
             .key_context("History")
+            .on_action(cx.listener(|s, _: &ShowSettings, w, cx| s.settings(false, w, cx)))
+            .on_action(cx.listener(|s, _: &ShowShortcuts, w, cx| s.settings(true, w, cx)))
             .when(
                 cfg!(target_os = "linux")
                     && matches!(window.window_decorations(), Decorations::Client { .. }),

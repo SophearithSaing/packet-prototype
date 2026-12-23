@@ -26,7 +26,17 @@ impl Shell {
     ) {
         self.welcome.focus(window, cx);
         match result {
-            Ok((store, library)) => {
+            Ok((store, mut library)) => {
+                if keys::validate(&library.preferences, cx).is_err() {
+                    library.preferences.send_key = None;
+                    library.preferences.review_key = None;
+                    self.error = Some("Saved shortcuts conflict on this device. Using defaults.");
+                }
+                keys::apply(&library.preferences, cx);
+                if !library.preferences.restore_tabs {
+                    library.tabs.clear();
+                    library.active = None;
+                }
                 self.journal = Some(store.history.clone());
                 self.phase = Phase::Ready;
                 self.store = Some(store);
@@ -284,6 +294,110 @@ mod tests {
     use super::*;
     use gpui::TestAppContext;
     use gpui_component::Root;
+
+    #[gpui::test]
+    fn settings_rebind_and_restore_without_dispatch(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            bind_keys(cx);
+            crate::workspace::bind_keys(cx);
+        });
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("db");
+        let (mut db, mut library) = Store::open(&path).unwrap();
+        let entry = Entry::new(
+            "Orders",
+            None,
+            Kind::Request(Request::new(Method::Get, "http://localhost".into()).into()),
+        );
+        library.active = Some(entry.id);
+        library.tabs.push(entry.id);
+        library.upsert(entry);
+        db.save(&library).unwrap();
+        let mut page = None;
+        let (_, cx) = cx.add_window_view(|window, cx| {
+            let shell = cx.new(|cx| {
+                let mut s = Shell::empty(false, cx);
+                s.loaded(Store::open(&path), window, cx);
+                s
+            });
+            page = Some(shell.clone());
+            Root::new(shell, window, cx)
+        });
+        let shell = page.unwrap();
+        let key = |key: &str| {
+            format!(
+                "{}-{key}",
+                if cfg!(target_os = "macos") {
+                    "cmd"
+                } else {
+                    "ctrl"
+                }
+            )
+        };
+        cx.update(|_, cx| {
+            assert!(
+                keys::shortcuts(cx)
+                    .iter()
+                    .any(|(label, _)| label == "Settings")
+            );
+            for conflict in ["s", "n", "c", "q", "shift-enter"] {
+                let prefs = packet_core::Preferences {
+                    send_key: Some(key(conflict)),
+                    ..Default::default()
+                };
+                assert!(keys::validate(&prefs, cx).is_err());
+            }
+            assert_eq!(shell.read(cx).drafts.len(), 1);
+        });
+        cx.simulate_keystrokes(&key(","));
+        cx.update(|w, cx| assert!(w.has_active_dialog(cx)));
+        cx.simulate_keystrokes("right tab right tab tab enter");
+        cx.simulate_event(gpui::KeyUpEvent {
+            keystroke: gpui::Keystroke::parse("enter").unwrap(),
+        });
+        cx.simulate_keystrokes(&key("n"));
+        cx.simulate_keystrokes(&key("8"));
+        // Simulate a different process winning the write. Retry without
+        // re-entering the settings once the connection has been refreshed.
+        db.save(&library).unwrap();
+        cx.simulate_keystrokes(&key("s"));
+        cx.run_until_parked();
+        cx.update(|w, cx| {
+            assert!(w.has_active_dialog(cx));
+            assert_eq!(shell.read(cx).library.preferences, library.preferences);
+            shell.update(cx, |s, _| s.store = Some(Store::open(&path).unwrap().0));
+        });
+        cx.simulate_keystrokes(&key("s"));
+        cx.run_until_parked();
+        let saved = Store::open(&path).unwrap().1;
+        assert_eq!(saved.preferences.send_key, Some(key("8")));
+        assert!(!saved.preferences.restore_tabs);
+        assert_eq!(saved.preferences.font_size, 15);
+        cx.update(|window, cx| {
+            assert!(!window.has_active_dialog(cx));
+            assert_eq!(
+                keys::hint(&crate::workspace::SendRequest, cx),
+                keys::display(&key("8"), cx)
+            );
+        });
+        cx.simulate_keystrokes(keys::SEND);
+        cx.simulate_keystrokes(&key("/"));
+        cx.simulate_input("send");
+        cx.simulate_keystrokes("escape escape");
+        cx.run_until_parked();
+        cx.update(|w, cx| {
+            assert!(!w.has_active_dialog(cx));
+            assert!(shell.read(cx).client.get().is_none());
+            cx.new(|cx| {
+                let mut s = Shell::empty(false, cx);
+                s.loaded(Store::open(&path), w, cx);
+                assert!(s.drafts.is_empty() && s.client.get().is_none());
+                assert_eq!(s.library.entries.len(), 1);
+                s
+            });
+        });
+    }
 
     #[gpui::test]
     fn environment_selection_is_explicit(cx: &mut TestAppContext) {

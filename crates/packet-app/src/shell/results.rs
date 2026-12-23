@@ -479,6 +479,8 @@ impl Shell {
             .text_size(px(14.))
             .text_color(rgb(TEXT))
             .key_context("Results")
+            .on_action(cx.listener(|s, _: &ShowSettings, w, cx| s.settings(false, w, cx)))
+            .on_action(cx.listener(|s, _: &ShowShortcuts, w, cx| s.settings(true, w, cx)))
             .on_action(cx.listener(|shell, _: &ReviewTargets, window, cx| shell.review(window, cx)))
             .on_action(
                 cx.listener(|shell, _: &ManageCookies, window, cx| shell.cookies(window, cx)),
@@ -533,7 +535,8 @@ impl Shell {
                             .border_1()
                             .border_color(rgb(BORDER))
                             .child(format!("{} environments  ▾", run.columns.len())),
-                    ),
+                    )
+                    .child(self.settings_button(cx)),
             )
             .child(
                 div()

@@ -320,13 +320,12 @@ impl Workspace {
                         .text_color(rgb(if case.notice.is_some() { ERROR } else { MUTED }))
                         .child(message)
                         .when(case.pending.is_none() && !self.demo, |area| {
-                            area.child(div().text_size(px(12.)).text_color(rgb(MUTED)).child(
-                                if cfg!(target_os = "macos") {
-                                    "⌘ Enter to send"
-                                } else {
-                                    "Ctrl Enter to send"
-                                },
-                            ))
+                            area.child(
+                                div()
+                                    .text_size(px(12.))
+                                    .text_color(rgb(MUTED))
+                                    .child(format!("{} to send", keys::hint(&SendRequest, cx))),
+                            )
                         }),
                 );
         };

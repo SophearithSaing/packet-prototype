@@ -3,8 +3,10 @@ mod create;
 mod environments;
 mod explorer;
 mod history;
+pub(crate) mod keys;
 mod persistence;
 mod results;
+mod settings;
 mod targets;
 
 use create::Item;
@@ -37,6 +39,8 @@ actions!(
         ManageEnvironments,
         ManageCookies,
         ShowHistory,
+        ShowSettings,
+        ShowShortcuts,
         ReviewTargets,
         SetCollectionAuth,
         NewCollection,
@@ -52,6 +56,27 @@ actions!(
 );
 
 pub fn bind_keys(cx: &mut App) {
+    let pages = Some("Packet || Results || History");
+    cx.bind_keys([
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-,"
+            } else {
+                "ctrl-,"
+            },
+            ShowSettings,
+            pages,
+        ),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-/"
+            } else {
+                "ctrl-/"
+            },
+            ShowShortcuts,
+            pages,
+        ),
+    ]);
     cx.bind_keys([KeyBinding::new(
         if cfg!(target_os = "macos") {
             "cmd-shift-h"
@@ -63,11 +88,7 @@ pub fn bind_keys(cx: &mut App) {
     )]);
     results::bind_keys(cx);
     cx.bind_keys([KeyBinding::new(
-        if cfg!(target_os = "macos") {
-            "cmd-shift-enter"
-        } else {
-            "ctrl-shift-enter"
-        },
+        keys::REVIEW,
         ReviewTargets,
         Some("Packet || Results"),
     )]);
@@ -388,11 +409,7 @@ impl Shell {
                     .track_focus(&self.welcome)
                     .child(icon('\u{e145}'))
                     .child("New request")
-                    .child(if cfg!(target_os = "macos") {
-                        "⌘ N"
-                    } else {
-                        "Ctrl N"
-                    })
+                    .child(keys::hint(&NewRequest, cx))
                     .on_click(cx.listener(|shell, _, window, cx| shell.new_request(window, cx))),
             )
             .child(
@@ -504,6 +521,8 @@ impl Render for Shell {
             .flex()
             .flex_col()
             .key_context("Packet")
+            .on_action(cx.listener(|s, _: &ShowSettings, w, cx| s.settings(false, w, cx)))
+            .on_action(cx.listener(|s, _: &ShowShortcuts, w, cx| s.settings(true, w, cx)))
             .on_action(
                 cx.listener(|shell, _: &ShowHistory, window, cx| shell.show_history(window, cx)),
             )
@@ -633,6 +652,7 @@ impl Render for Shell {
                                     })),
                             )
                             .child(self.environment_menu(cx))
+                            .child(self.settings_button(cx))
                         },
                     )
                     .when(!self.demo && !self.drafts.is_empty(), |row| {

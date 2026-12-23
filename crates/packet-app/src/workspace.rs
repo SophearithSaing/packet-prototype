@@ -17,6 +17,7 @@ use gpui_component::{
     resizable_panel, v_resizable,
 };
 
+use crate::shell::keys;
 use crate::{demo, payload::Payload, theme::*};
 use gpui_component::{
     Sizable,
@@ -41,15 +42,7 @@ pub fn bind_keys(cx: &mut App) {
     let scope = Some("Workspace");
     cx.bind_keys([
         KeyBinding::new("f2", RenamePayload, Some("Body")),
-        KeyBinding::new(
-            if cfg!(target_os = "macos") {
-                "cmd-enter"
-            } else {
-                "ctrl-enter"
-            },
-            SendRequest,
-            scope,
-        ),
+        KeyBinding::new(keys::SEND, SendRequest, scope),
         KeyBinding::new(
             if cfg!(target_os = "macos") {
                 "cmd-l"
@@ -627,12 +620,19 @@ impl Render for Workspace {
             .on_action(cx.listener(|view, _: &SendRequest, window, cx| view.send(window, cx)))
             .capture_action(cx.listener(
                 |view, action: &gpui_component::input::Enter, window, cx| {
-                    if view.rename.is_none() && action.secondary && action.shift && !view.demo {
+                    if view.rename.is_none() && action.secondary {
                         cx.stop_propagation();
-                        window.dispatch_action(Box::new(crate::shell::ReviewTargets), cx);
-                    } else if view.rename.is_none() && action.secondary && !action.shift {
-                        cx.stop_propagation();
-                        view.send(window, cx);
+                        let pressed = if action.shift {
+                            keys::REVIEW
+                        } else {
+                            keys::SEND
+                        };
+                        let [send, review] = keys::chords(&view.preferences);
+                        if pressed == send {
+                            view.send(window, cx);
+                        } else if pressed == review && !view.demo {
+                            window.dispatch_action(Box::new(crate::shell::ReviewTargets), cx);
+                        }
                     }
                 },
             ))
@@ -720,11 +720,7 @@ impl Render for Workspace {
                                     "Send"
                                 })
                                 .when(!pending && !self.target_pending, |button| {
-                                    button.child(if cfg!(target_os = "macos") {
-                                        "⌘ ↵"
-                                    } else {
-                                        "Ctrl ↵"
-                                    })
+                                    button.child(keys::hint(&SendRequest, cx))
                                 })
                                 .on_click(cx.listener(move |view, _, window, cx| {
                                     if pending {
@@ -796,18 +792,10 @@ impl Render for Workspace {
                         "Alt 1–9"
                     })
                     .child(div().ml_auto().child("Duplicate payload"))
-                    .child(if cfg!(target_os = "macos") {
-                        "⌘ D"
-                    } else {
-                        "Ctrl D"
-                    })
+                    .child(keys::hint(&DuplicatePayload, cx))
                     .when(!self.demo, |bar| {
                         bar.child("Send to multiple")
-                            .child(if cfg!(target_os = "macos") {
-                                "⇧ ⌘ Enter"
-                            } else {
-                                "Ctrl Shift Enter"
-                            })
+                            .child(keys::hint(&crate::shell::ReviewTargets, cx))
                     }),
             )
     }
