@@ -64,6 +64,8 @@ pub struct Case {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Request {
     #[serde(default)]
+    pub needs_target_check: bool,
+    #[serde(default)]
     pub fields: Fields,
     pub method: Method,
     pub url: String,
@@ -75,6 +77,7 @@ impl Request {
     pub fn new(method: Method, url: String) -> Self {
         let selected = Id::new_v4();
         Self {
+            needs_target_check: false,
             fields: Fields::default(),
             method,
             url,

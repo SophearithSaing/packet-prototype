@@ -264,7 +264,9 @@ impl Workspace {
         Self {
             history: None,
             preferences: Default::default(),
-            history_warning: None,
+            history_warning: request.needs_target_check.then(|| {
+                "Reopened from history. Check the target and restore any omitted values.".into()
+            }),
             history_error: None,
             auth_panel: auth::Panel::new(&request.fields.auth, window, cx),
             table: fields::Table::new(cx),
@@ -294,6 +296,7 @@ impl Workspace {
 
     pub fn snapshot(&self, cx: &App) -> Request {
         Request {
+            needs_target_check: self.history_warning.is_some(),
             fields: self.fields.clone(),
             method: self.method,
             url: self.url.read(cx).value().to_string(),

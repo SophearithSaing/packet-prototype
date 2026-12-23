@@ -108,6 +108,9 @@ impl Prepared {
         network: &Network,
     ) -> Check<Self> {
         network.validate()?;
+        if request.needs_target_check {
+            return Err("Verify the history draft’s target in the editor before sending.");
+        }
         request.safe_to_store()?;
         let url = target.destination(&request.url)?;
         let local = loopback(&url);

@@ -30,6 +30,8 @@ pub struct Record {
     pub environment: Option<Id>,
     pub target: String,
     pub origin: String,
+    #[serde(default)]
+    pub redacted_url: String,
     pub request: Request,
     pub status: String,
     pub elapsed_ms: u128,
@@ -104,6 +106,12 @@ impl Capture {
         request.fields.auth = request.fields.effective_auth(inherited).clone();
         request.fields.sync_url(&request.url);
         let mut removed = false;
+        if request.fields.auth.scheme == packet_core::Scheme::Basic
+            && !reference(&request.fields.auth.name)
+        {
+            request.fields.auth.name.clear();
+            removed = true;
+        }
         for rows in [&mut request.fields.headers, &mut request.fields.params] {
             rows.retain(|row| row.enabled);
             for row in rows {
@@ -115,6 +123,21 @@ impl Capture {
         }
         let base = request.url.split(['?', '#']).next().unwrap_or_default();
         request.url = request.fields.display_url(base);
+        // The destination resolver forbids secrets in the origin and path.
+        // Query names as well as values can contain secret substitutions.
+        let mut display = request.fields.clone();
+        for row in &mut display.params {
+            if row.equals {
+                row.value = "REDACTED".into();
+            }
+        }
+        if display.auth.scheme == packet_core::Scheme::QueryKey {
+            display
+                .params
+                .push(packet_core::Field::new(&display.auth.name, "REDACTED"));
+        }
+        let redacted_url =
+            display.display_url(&prepared.resolved.url[..url::Position::BeforeQuery]);
         let private = prepared.resolved.query_credentials
             || prepared.cookies.as_ref().is_some_and(|s| !s.is_empty())
             || request.fields.auth.header().is_some()
@@ -124,8 +147,9 @@ impl Capture {
                 .iter()
                 .any(|h| sensitive(&h.name) || h.value.contains("{{"))
             || request.cases[0].body.contains("{{");
-        let mut omission =
-            removed.then(|| "Literal query or header values were omitted for privacy.".to_owned());
+        let mut omission = removed.then(|| {
+            "Literal query, header or sign-in values were omitted for privacy.".to_owned()
+        });
         let case = &mut request.cases[0];
         if !case.body.is_empty() {
             if case.body.len() > MAX_PREVIEW {
@@ -157,6 +181,7 @@ impl Capture {
                 environment: env.map(|e| e.id),
                 target: env.map_or("No environment", |e| &e.name).into(),
                 origin: prepared.resolved.url.origin().ascii_serialization(),
+                redacted_url,
                 status: String::new(),
                 elapsed_ms: 0,
                 bytes: 0,
@@ -195,7 +220,7 @@ impl Capture {
                 } else if row.bytes > MAX_PREVIEW {
                     row.response_omission = "Response exceeded the 128 KiB history limit.".into();
                 } else if self.private {
-                    row.response_omission="Response omitted because the request used credentials, cookies or substitutions.".into();
+                    row.response_omission = "Response omitted because the request used credentials, cookies or substitutions.".into();
                 } else if let Some(text) = reply.text().and_then(masked_json) {
                     row.response = Some(text);
                 } else {
@@ -338,6 +363,10 @@ mod tests {
         }
         let session = store.history.list().unwrap();
         assert_eq!(session.len(), 2);
+        assert_eq!(
+            session[0].redacted_url,
+            "http://localhost/orders?q=REDACTED"
+        );
         assert!(session[0].response.as_ref().unwrap().contains("invalid"));
         assert!(!session[0].response.as_ref().unwrap().contains("private-"));
         let (reopened, saved) = Store::open(&path).unwrap();

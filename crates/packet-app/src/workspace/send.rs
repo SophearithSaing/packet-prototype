@@ -37,7 +37,7 @@ impl Workspace {
                     view.history_warning = None;
                     view.history_error = None;
                     view.focus_url(window, cx);
-                    cx.notify();
+                    view.edited(cx);
                 });
             },
         );

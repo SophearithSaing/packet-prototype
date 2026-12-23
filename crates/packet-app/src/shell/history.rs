@@ -52,6 +52,7 @@ fn inspect_and_reopen_without_dispatch(cx: &mut gpui::TestAppContext) {
         let shell = cx.new(|cx| {
             let mut shell = Shell::empty(false, cx);
             shell.journal = Some(store.history.clone());
+            shell.store = Some(store);
             shell.open(
                 &Entry::new("Original", None, Kind::Request(request.into())),
                 window,
@@ -95,6 +96,39 @@ fn inspect_and_reopen_without_dispatch(cx: &mut gpui::TestAppContext) {
         assert_eq!(draft.editor.read(cx).snapshot(cx).cases[0].body, "123");
         assert!(shell.client.get().is_none() && shell.library.active_environment.is_none());
     });
+    cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-s"
+    } else {
+        "ctrl-s"
+    });
+    cx.run_until_parked();
+    let (_, saved) = Store::open(&temp.path().join("db")).unwrap();
+    let reopened = saved.entries[0].request().unwrap();
+    assert!(reopened.needs_target_check);
+    assert!(
+        Prepared::new(
+            reopened,
+            Target {
+                environment: None,
+                credentials: &Vault
+            },
+            &auth,
+            Default::default()
+        )
+        .is_err()
+    );
+    cx.simulate_keystrokes(keys::SEND);
+    cx.update(|w, cx| assert!(w.has_active_dialog(cx)));
+    cx.simulate_keystrokes("tab enter");
+    cx.simulate_event(gpui::KeyUpEvent {
+        keystroke: gpui::Keystroke::parse("enter").unwrap(),
+    });
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let s = shell.read(cx);
+        assert!(!s.drafts[1].editor.read(cx).snapshot(cx).needs_target_check);
+        assert!(s.drafts[1].dirty(cx) && s.client.get().is_none());
+    });
 }
 
 pub(super) struct Page {
@@ -131,6 +165,7 @@ impl Page {
                     || [
                         &row.name,
                         &row.origin,
+                        &row.redacted_url,
                         &row.request.url,
                         &row.request.cases[0].name,
                     ]
@@ -611,7 +646,11 @@ impl Shell {
                         cx.listener(|shell, _, window, cx| shell.open_history(window, cx)),
                     ),
                 );
-        let url = row.request.url.clone();
+        let url = if row.redacted_url.is_empty() {
+            row.request.url.clone()
+        } else {
+            row.redacted_url.clone()
+        };
         let details = bar(48.)
             .bg(rgb(CANVAS))
             .child(row.request.method.label())
