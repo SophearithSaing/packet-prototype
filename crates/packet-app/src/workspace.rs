@@ -410,6 +410,17 @@ impl Workspace {
         }
     }
 
+    pub(crate) fn duplicate_named(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.rename.is_none() {
+            self.add(true, window, cx);
+            self.begin_rename(window, cx);
+        }
+    }
+
+    pub(crate) fn payload_name(&self) -> &str {
+        &self.payloads[self.active].name
+    }
+
     fn add(&mut self, duplicate: bool, window: &mut Window, cx: &mut Context<Self>) {
         if self.rename.is_some() {
             return;

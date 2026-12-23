@@ -721,6 +721,7 @@ impl Shell {
             .text_color(rgb(TEXT))
             .text_size(px(14.))
             .key_context("History")
+            .on_action(cx.listener(|s, _: &ShowPalette, w, cx| s.palette(w, cx)))
             .on_action(cx.listener(|s, _: &ShowSettings, w, cx| s.settings(false, w, cx)))
             .on_action(cx.listener(|s, _: &ShowShortcuts, w, cx| s.settings(true, w, cx)))
             .when(
@@ -751,8 +752,10 @@ impl Shell {
             .child(
                 bar(56.)
                     .child(signature())
+                    .child(self.search_button(window, cx))
                     .child(div().flex_1())
-                    .child("Request history"),
+                    .child("Request history")
+                    .child(self.settings_button(cx)),
             )
             .when_some(page.error, |s, msg| {
                 s.child(bar(38.).text_color(rgb(ERROR)).child(msg))

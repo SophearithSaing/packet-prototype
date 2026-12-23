@@ -479,6 +479,7 @@ impl Shell {
             .text_size(px(14.))
             .text_color(rgb(TEXT))
             .key_context("Results")
+            .on_action(cx.listener(|s, _: &ShowPalette, w, cx| s.palette(w, cx)))
             .on_action(cx.listener(|s, _: &ShowSettings, w, cx| s.settings(false, w, cx)))
             .on_action(cx.listener(|s, _: &ShowShortcuts, w, cx| s.settings(true, w, cx)))
             .on_action(cx.listener(|shell, _: &ReviewTargets, window, cx| shell.review(window, cx)))
@@ -521,6 +522,7 @@ impl Shell {
             .child(
                 bar(56.)
                     .child(signature())
+                    .child(self.search_button(window, cx))
                     .child(div().flex_1())
                     .child(
                         button("cookies")

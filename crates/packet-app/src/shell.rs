@@ -4,6 +4,7 @@ mod environments;
 mod explorer;
 mod history;
 pub(crate) mod keys;
+mod palette;
 mod persistence;
 mod results;
 mod settings;
@@ -41,6 +42,7 @@ actions!(
         ShowHistory,
         ShowSettings,
         ShowShortcuts,
+        ShowPalette,
         ReviewTargets,
         SetCollectionAuth,
         NewCollection,
@@ -58,6 +60,15 @@ actions!(
 pub fn bind_keys(cx: &mut App) {
     let pages = Some("Packet || Results || History");
     cx.bind_keys([
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-k"
+            } else {
+                "ctrl-k"
+            },
+            ShowPalette,
+            pages,
+        ),
         KeyBinding::new(
             if cfg!(target_os = "macos") {
                 "cmd-,"
@@ -521,6 +532,7 @@ impl Render for Shell {
             .flex()
             .flex_col()
             .key_context("Packet")
+            .on_action(cx.listener(|s, _: &ShowPalette, w, cx| s.palette(w, cx)))
             .on_action(cx.listener(|s, _: &ShowSettings, w, cx| s.settings(false, w, cx)))
             .on_action(cx.listener(|s, _: &ShowShortcuts, w, cx| s.settings(true, w, cx)))
             .on_action(
@@ -618,9 +630,15 @@ impl Render for Shell {
                             )
                         },
                     )
+                    .when(!self.demo && self.phase == Phase::Ready, |bar| {
+                        bar.child(self.search_button(window, cx))
+                    })
                     .child(div().flex_1())
                     .when(
-                        !self.demo && !self.explorer.visible && self.phase == Phase::Ready,
+                        !self.demo
+                            && !self.explorer.visible
+                            && self.phase == Phase::Ready
+                            && window.viewport_size().width >= px(890.),
                         |row| {
                             row.child(button("history").child("History").on_click(
                                 cx.listener(|shell, _, window, cx| shell.show_history(window, cx)),
@@ -646,7 +664,10 @@ impl Render for Shell {
                             row.child(
                                 button("cookies")
                                     .child(icon('\u{eaac}'))
-                                    .child("Cookies")
+                                    .aria_label("Cookies")
+                                    .when(window.viewport_size().width >= px(940.), |b| {
+                                        b.child("Cookies")
+                                    })
                                     .on_click(cx.listener(|shell, _, window, cx| {
                                         shell.cookies(window, cx)
                                     })),

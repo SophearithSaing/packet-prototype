@@ -38,6 +38,30 @@ impl Shell {
         .detach();
     }
 
+    pub(super) fn choose_environment(
+        &mut self,
+        id: Option<Id>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.phase != Phase::Ready || self.library.active_environment == id {
+            return;
+        }
+        let mut next = self.library.clone();
+        next.active_environment = id;
+        self.write(next, window, cx, |shell, result, window, cx| {
+            shell.error = result.err();
+            if result.is_ok()
+                && shell.environment_focus.is_focused(window)
+                && let Some(draft) = shell.drafts.get(shell.active)
+            {
+                draft
+                    .editor
+                    .update(cx, |editor, cx| editor.focus_url(window, cx));
+            }
+        });
+    }
+
     pub(super) fn environment_menu(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let shell = cx.weak_entity();
         let current = self.library.active_environment;
@@ -72,22 +96,7 @@ impl Shell {
                             .checked(current == id)
                             .on_click(move |_, window, cx| {
                                 let _ = shell.update(cx, |shell, cx| {
-                                    if shell.phase != Phase::Ready || current == id {
-                                        return;
-                                    }
-                                    let mut next = shell.library.clone();
-                                    next.active_environment = id;
-                                    shell.write(next, window, cx, |shell, result, window, cx| {
-                                        shell.error = result.err();
-                                        if result.is_ok()
-                                            && shell.environment_focus.is_focused(window)
-                                            && let Some(draft) = shell.drafts.get(shell.active)
-                                        {
-                                            draft.editor.update(cx, |editor, cx| {
-                                                editor.focus_url(window, cx)
-                                            });
-                                        }
-                                    });
+                                    shell.choose_environment(id, window, cx);
                                 });
                             }),
                     );
