@@ -1,6 +1,6 @@
 # 04 — Navigation and settings
 
-Status: In progress
+Status: Completed
 
 **Problem:** After a shortcut changes, menus and the command palette could still show the old keys.
 

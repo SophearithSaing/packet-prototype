@@ -32,14 +32,52 @@ payload tabs. Use Left/Right or Home/End in a tab strip and Enter to edit.
 The workspace is stored in `workspace.sqlite3` under the local application
 data directory (`~/.local/share/packet` on Linux by default). Set `PACKET_DATA_DIR`
 to use a separate directory. Saved URLs and bodies are plain text; keep secrets
-out of them. Responses stay in memory. Restoring tabs never sends a request.
+out of them. Response bodies stay in memory. Restoring tabs never sends a request.
 
 Choose a method, enter an HTTP or HTTPS URL, edit a body and press
 Ctrl+Enter (Command+Enter on macOS) to send the active payload. Outside loopback
 Packet requires verified HTTPS and confirmation. Production writes require
-confirmation even on loopback. Packet skips proxies, retries and redirects.
-The timeout is 30 seconds and
-the response preview limit is 2 MiB. Cancelling cannot undo a server change.
+confirmation even on loopback. Packet skips proxies and automatic retries.
+Redirects are off by default. The default timeout is 30 seconds and the response
+preview limit is 2 MiB. Cancelling cannot undo a server change.
+
+## Navigate and inspect history
+
+Ctrl+K opens the command palette. Search for a command, request, collection
+path or environment by name. Use Up/Down and Enter to select a result or Esc
+to return. Choosing an environment by name opens it for inspection. Choose
+**Switch environment** to change the active target. **Send to multiple
+environments** always opens review.
+
+Ctrl+Shift+H opens History. Press `/` to search by request, payload or URL,
+or use **Filter** to narrow by method, status and environment. Use Up/Down
+to preview an entry. Enter opens its case in an unsaved tab. Check any
+omitted values and verify the target before sending. Verification itself
+sends nothing. Deleting or clearing history leaves saved requests intact.
+
+History keeps up to 200 single-send records locally. It stores destination
+paths, names, secret references and outcome metadata. It omits literal query
+and header values and all bodies from disk. Only the latest 20 completions
+can retain masked JSON previews in memory, up to 128 KiB per body. Packet
+omits response previews for requests using credentials, cookies or body
+substitutions. Comparisons stay separate from history.
+
+## Settings
+
+Ctrl+, opens Settings and Ctrl+/ opens the searchable shortcut list. Use
+arrows to choose startup behavior or editor size, Space to toggle switches,
+and Enter on a send binding to record a replacement. Ctrl+S saves changes.
+Esc cancels recording or exits the sheet. **Restore defaults** stages changes
+for review. On macOS use Command in place of Ctrl.
+
+Network changes apply to future sends. Choose a timeout of 1–300 seconds.
+Turning off outgoing cookies keeps the session jars. Optional redirects
+follow up to five same-origin hops for GET or HEAD without request headers,
+credentials, cookies or a body. A TLS exception requires confirmation for
+one HTTPS loopback origin, expires when Packet exits and never applies to
+Production. Redirects are disabled for requests using that exception.
+
+## Prepare a request
 
 Alt+Q opens Params, Alt+R opens Headers, and Alt+D returns to Body. Query
 values in the table are decoded. Keep repeated fields on separate rows.
