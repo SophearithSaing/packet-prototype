@@ -338,6 +338,96 @@ fn retain_repeated_headers_and_received_cookies() {
 }
 
 #[test]
+fn reviewed_requests_overlap_and_cancel_independently() {
+    let jars = SharedJars::default();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let timeout = Duration::from_secs(5);
+    let targets = ["Dev", "Staging", "Production"].map(|name| {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        let mut env = Environment::new(name);
+        env.production = name == "Production";
+        for (key, value) in [("host", origin.clone()), ("region", name.to_owned())] {
+            env.variables.push(Variable {
+                name: key.into(),
+                value: Value::Text(value),
+            });
+        }
+        jars.lock().unwrap().receive(
+            Some(env.id),
+            &origin.parse().unwrap(),
+            &format!("sid={name}"),
+        );
+        let tx = tx.clone();
+        thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            stream.set_read_timeout(Some(timeout)).unwrap();
+            let mut reader = BufReader::new(stream);
+            let headers = reader
+                .by_ref()
+                .lines()
+                .map(Result::unwrap)
+                .take_while(|line| !line.is_empty())
+                .collect::<Vec<_>>();
+            assert_eq!(headers[0], "POST /orders HTTP/1.1");
+            assert!(headers.contains(&format!("cookie: sid={name}")));
+            let mut body = vec![0; name.len() + 2];
+            reader.read_exact(&mut body).unwrap();
+            assert_eq!(body, format!("\"{name}\"").as_bytes());
+            tx.send((name, reader)).unwrap();
+        });
+        env
+    });
+    drop(tx);
+    let mut request = Request::new(Method::Post, "{{host}}/orders".into());
+    request.cases[0].body = r#""{{region}}""#.into();
+    let review = review::Review::prepare(&request, &Auth::default(), &targets, &Vault, jars);
+    request.cases[0].body = "null".into();
+    let client = HttpClient::new().unwrap();
+    let selection = targets.each_ref().map(|env| env.id);
+    let jobs = review
+        .authorize(&selection, true)
+        .unwrap()
+        .into_iter()
+        .map(|(_, request)| client.send(request))
+        .collect::<Vec<_>>();
+
+    // Withhold every reply until all three complete requests have arrived.
+    let mut sockets = std::collections::HashMap::new();
+    for _ in 0..3 {
+        let (name, reader) = rx.recv_timeout(timeout).unwrap();
+        sockets.insert(name, reader);
+    }
+    let [dev, staging, production] = jobs
+        .try_into()
+        .unwrap_or_else(|_| panic!("expected three jobs"));
+    let mut respond = |name, status: &str, body: &str| {
+        let mut socket = sockets.remove(name).unwrap().into_inner();
+        write!(
+            socket,
+            "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+        .unwrap();
+    };
+    respond("Staging", "422 Unprocessable Content", "invalid");
+    let rejected = block_on(staging).unwrap();
+    assert!(rejected.status.starts_with("422"));
+    assert_eq!(rejected.data, b"invalid");
+    respond("Dev", "200 OK", "ok");
+    assert_eq!(block_on(dev).unwrap().data, b"ok");
+    drop(production);
+    assert_eq!(
+        sockets
+            .remove("Production")
+            .unwrap()
+            .read(&mut [0; 1])
+            .unwrap(),
+        0
+    );
+}
+
+#[test]
 fn cancelling_a_delayed_response_closes_the_connection() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = format!("http://{}", listener.local_addr().unwrap());
