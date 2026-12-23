@@ -207,6 +207,14 @@ fn query(rows: &[Field], mut component: impl FnMut(&str) -> Check<String>) -> Ch
 }
 
 impl Fields {
+    pub fn effective_auth<'a>(&'a self, inherited: &'a Auth) -> &'a Auth {
+        if self.auth.scheme == Scheme::Inherit {
+            inherited
+        } else {
+            &self.auth
+        }
+    }
+
     pub fn sync_url(&mut self, url: &str) {
         let (_, raw, _) = split_url(url);
         let mut next = raw
@@ -439,11 +447,7 @@ impl Target<'_> {
         let mut url = self.destination(&request.url)?;
         let mut fields = request.fields.clone();
         fields.sync_url(&request.url);
-        let auth = if fields.auth.scheme == Scheme::Inherit {
-            inherited
-        } else {
-            &fields.auth
-        };
+        let auth = fields.effective_auth(inherited);
         let mut query_credentials = auth.scheme == Scheme::QueryKey;
         let params = query(&fields.params, |s| {
             let (value, secret) = self.expand(s, true)?;
@@ -458,7 +462,7 @@ impl Target<'_> {
             .iter()
             .find(|case| case.id == request.selected)
             .ok_or("Select a payload.")?;
-        let (body, content_type) = self.body(case)?;
+        let (body, content_type) = self.body(case, &format!("packet-{}", Id::new_v4()))?;
         let mut headers = vec![];
         let mut content = false;
         let mut authorization = false;
@@ -531,7 +535,7 @@ impl Target<'_> {
         })
     }
 
-    fn body(&self, case: &Case) -> Check<(String, String)> {
+    fn body(&self, case: &Case, boundary: &str) -> Check<(String, String)> {
         let mut content = case.format.content_type().to_owned();
         if matches!(case.format, Format::Json | Format::Text) {
             let text = self.substitute(&case.body, true)?;
@@ -544,7 +548,6 @@ impl Target<'_> {
             return Ok((text, content));
         }
         let mut result = String::new();
-        let boundary = format!("packet-{}", Id::new_v4());
         for line in case.body.lines().filter(|s| !s.is_empty()) {
             let (name, value) = line
                 .split_once('=')
@@ -568,6 +571,119 @@ impl Target<'_> {
             result.push_str(&format!("--{boundary}--\r\n"));
         }
         Ok((result, content))
+    }
+}
+
+/// Build display data from the template. The preview never reads a credential
+/// or copies a value from a resolved header, query or body.
+pub struct Preview {
+    pub url: Url,
+    pub headers: Vec<(String, String)>,
+    pub body: String,
+    pub variables: Vec<String>,
+    pub body_substitutions: bool,
+}
+
+struct Mask;
+impl Credentials for Mask {
+    fn read(&self, _: Option<Id>, _: Id) -> Check<String> {
+        Ok("REDACTED".into())
+    }
+    fn write(&self, _: Option<Id>, _: Id, _: &str) -> Check<()> {
+        unreachable!()
+    }
+}
+
+impl Environment {
+    pub fn preview(&self, request: &Request, inherited: &Auth, boundary: &str) -> Check<Preview> {
+        let target = Target {
+            environment: Some(self),
+            credentials: &Mask,
+        };
+        let mut variables = Vec::new();
+        let mut record = |text: &str| -> Check<()> {
+            walk_template(text, |_, name| {
+                let kind = match target.variable(name)? {
+                    Value::Text(_) => "Text",
+                    Value::Secret(_) => "Secret",
+                };
+                let label = format!("{name} ({kind})");
+                if !variables.contains(&label) {
+                    variables.push(label);
+                }
+                Ok(())
+            })?;
+            Ok(())
+        };
+        let case = request
+            .cases
+            .iter()
+            .find(|case| case.id == request.selected)
+            .ok_or("Select a payload.")?;
+        let mut fields = request.fields.clone();
+        fields.sync_url(&request.url);
+        let auth = request.fields.effective_auth(inherited);
+        let mut url = target.destination(&request.url)?;
+        record(split_url(&request.url).0)?;
+        for row in fields.params.iter_mut().filter(|r| r.enabled) {
+            record(&row.name)?;
+            record(&row.value)?;
+            row.name = target.substitute(&row.name, true)?;
+            row.value = if sensitive(&row.name) && !row.value.is_empty() {
+                "REDACTED".into()
+            } else {
+                target.substitute(&row.value, true)?
+            };
+        }
+        let params = query(&fields.params, |s| Ok(encoded(s)))?;
+        if !params.is_empty() {
+            url.set_query(Some(&params));
+        }
+        let mut headers = vec![];
+        for row in fields
+            .headers
+            .iter()
+            .filter(|h| h.enabled && !h.name.is_empty())
+        {
+            record(&row.value)?;
+            let value = if sensitive(&row.name) {
+                "REDACTED".into()
+            } else {
+                target.substitute(&row.value, true)?
+            };
+            headers.push((row.name.clone(), value));
+        }
+        record(&case.body)?;
+        let (body, content_type) = target.body(case, boundary)?;
+        if !body.is_empty()
+            && !headers
+                .iter()
+                .any(|(name, _)| name.eq_ignore_ascii_case("content-type"))
+        {
+            headers.push(("Content-Type".into(), content_type));
+        }
+        if auth.scheme == Scheme::Basic {
+            record(&auth.name)?;
+        }
+        if let Some(name) = auth.header() {
+            headers.push((name.into(), "REDACTED".into()));
+        } else if auth.scheme == Scheme::QueryKey {
+            url.query_pairs_mut().append_pair(&auth.name, "REDACTED");
+        }
+        if !matches!(auth.scheme, Scheme::None | Scheme::Inherit) {
+            match &auth.credential {
+                Credential::Variable(key) => record(&format!("{{{{{key}}}}}"))?,
+                Credential::Stored(_) => variables.push("Auth (credential store)".into()),
+                Credential::Missing => {}
+            }
+        }
+        Ok(Preview {
+            url,
+            headers,
+            body,
+            variables,
+            body_substitutions: case.body.contains("{{"),
+        })
     }
 }
 

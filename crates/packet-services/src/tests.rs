@@ -7,7 +7,7 @@ use std::{
 use super::*;
 use credentials::Vault;
 use futures_lite::future::block_on;
-use packet_core::{Credential, Credentials, Environment, Value, Variable};
+use packet_core::{Credential, Credentials, Environment, Scheme, Value, Variable};
 
 #[test]
 fn shared_host_isolates_cookies_and_secrets_and_refuses_redirects() {

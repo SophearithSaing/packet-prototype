@@ -1,6 +1,7 @@
 //! Workspace storage, credential access and HTTP execution.
 pub mod cookies;
 pub mod credentials;
+pub mod review;
 pub mod storage;
 use std::{
     net::Ipv4Addr,
@@ -8,7 +9,7 @@ use std::{
 };
 
 use cookies::SharedJars;
-use packet_core::{Auth, Check, Id, Method, Request, Resolved, Scheme, Target};
+use packet_core::{Auth, Check, Id, Method, Request, Resolved, Target};
 use reqwest::{Client, header::CONTENT_TYPE, redirect, retry};
 use tokio::runtime::{Builder, Runtime};
 use tokio_util::task::AbortOnDropHandle;
@@ -81,7 +82,7 @@ impl Prepared {
         let resolved = target.resolve(request, inherited)?;
         let method = request.method;
         let production = target.environment.is_some_and(|env| env.production);
-        let write = !matches!(method, Method::Get | Method::Head | Method::Options);
+        let write = method.is_write();
         let query_key = resolved.query_credentials;
         let scope = target.environment.map(|env| env.id);
         let cookies = if request.fields.omit_cookies {
@@ -121,6 +122,15 @@ impl Prepared {
         self.confirmation.as_deref()
     }
 
+    fn check_cookies(&self, jars: &cookies::Jars) -> Check<()> {
+        if let Some(cookies) = &self.cookies
+            && jars.header(self.scope, &self.resolved.url) != *cookies
+        {
+            return Err("Cookies changed. Review and send again.");
+        }
+        Ok(())
+    }
+
     pub fn authorize(self, confirmed: bool) -> Check<Authorized> {
         if self.confirmation.is_some() && !confirmed {
             return Err("Cancelled before sending.");
@@ -134,11 +144,7 @@ pub fn redacted_command(request: &Request, target: Target<'_>, inherited: &Auth)
     let url = target.destination(&request.url)?;
     let origin = url.origin().ascii_serialization().replace('\'', "'\\''");
     let mut command = format!("curl -X {} '{origin}/REDACTED'", request.method.label());
-    let auth = if request.fields.auth.scheme == Scheme::Inherit {
-        inherited
-    } else {
-        &request.fields.auth
-    };
+    let auth = request.fields.effective_auth(inherited);
     if auth.header().is_some() {
         command.push_str(" -H 'REDACTED: REDACTED'");
     }
@@ -221,6 +227,10 @@ fn describe(error: reqwest::Error) -> &'static str {
 
 async fn execute(http: Client, request: Prepared) -> Result<Reply, &'static str> {
     let started = Instant::now();
+    if request.cookies.is_some() {
+        let jars = request.jars.lock().map_err(|_| "Cookie jar unavailable.")?;
+        request.check_cookies(&jars)?;
+    }
     let method =
         reqwest::Method::from_bytes(request.method.label().as_bytes()).expect("built-in method");
     let Resolved {
@@ -230,21 +240,13 @@ async fn execute(http: Client, request: Prepared) -> Result<Reply, &'static str>
     for (name, value) in headers {
         builder = builder.header(name, value);
     }
-    if let Some(cookies) = request.cookies {
-        let current = request
-            .jars
-            .lock()
-            .map_err(|_| "Cookie jar unavailable.")?
-            .header(request.scope, &url);
-        if current != cookies {
-            return Err("Cookies changed. Review and send again.");
-        }
-        if !cookies.is_empty() {
-            let mut value = reqwest::header::HeaderValue::from_str(&cookies)
-                .map_err(|_| "Invalid cookie header.")?;
-            value.set_sensitive(true);
-            builder = builder.header(reqwest::header::COOKIE, value);
-        }
+    if let Some(cookies) = request.cookies
+        && !cookies.is_empty()
+    {
+        let mut value = reqwest::header::HeaderValue::from_str(&cookies)
+            .map_err(|_| "Invalid cookie header.")?;
+        value.set_sensitive(true);
+        builder = builder.header(reqwest::header::COOKIE, value);
     }
     if !body.is_empty() {
         builder = builder.body(body);

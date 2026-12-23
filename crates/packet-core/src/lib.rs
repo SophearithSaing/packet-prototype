@@ -18,6 +18,10 @@ pub enum Method {
 }
 
 impl Method {
+    pub fn is_write(self) -> bool {
+        !matches!(self, Self::Get | Self::Head | Self::Options)
+    }
+
     pub const ALL: [Self; 7] = [
         Self::Get,
         Self::Post,
