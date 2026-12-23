@@ -132,6 +132,10 @@ impl Workspace {
         self.fields.auth.scheme == packet_core::Scheme::Inherit
     }
 
+    pub fn inherited_auth(&self) -> packet_core::Auth {
+        self.inherited.clone()
+    }
+
     pub fn set_target_pending(
         &mut self,
         pending: bool,
@@ -614,7 +618,10 @@ impl Render for Workspace {
             .on_action(cx.listener(|view, _: &SendRequest, window, cx| view.send(window, cx)))
             .capture_action(cx.listener(
                 |view, action: &gpui_component::input::Enter, window, cx| {
-                    if view.rename.is_none() && action.secondary && !action.shift {
+                    if view.rename.is_none() && action.secondary && action.shift && !view.demo {
+                        cx.stop_propagation();
+                        window.dispatch_action(Box::new(crate::shell::ReviewTargets), cx);
+                    } else if view.rename.is_none() && action.secondary && !action.shift {
                         cx.stop_propagation();
                         view.send(window, cx);
                     }
@@ -671,6 +678,21 @@ impl Render for Workspace {
                     .when(!self.demo, |bar| {
                         let pending = self.payloads[self.active].pending.is_some();
                         bar.child(
+                            button("multiple")
+                                .h(px(42.))
+                                .border_1()
+                                .border_color(rgb(0xc6cecb))
+                                .aria_label("Send to multiple environments")
+                                .child(icon('\u{e53b}'))
+                                .when(window.viewport_size().width >= px(840.), |button| {
+                                    button.child("Send to multiple…")
+                                })
+                                .on_click(|_, window, cx| {
+                                    window
+                                        .dispatch_action(Box::new(crate::shell::ReviewTargets), cx)
+                                }),
+                        )
+                        .child(
                             button_base("send")
                                 .h(px(42.))
                                 .px(px(20.))
@@ -755,11 +777,13 @@ impl Render for Workspace {
                     } else {
                         "Ctrl D"
                     })
-                    .child("Find in editor")
-                    .child(if cfg!(target_os = "macos") {
-                        "⌘ F"
-                    } else {
-                        "Ctrl F"
+                    .when(!self.demo, |bar| {
+                        bar.child("Send to multiple")
+                            .child(if cfg!(target_os = "macos") {
+                                "⇧ ⌘ Enter"
+                            } else {
+                                "Ctrl Shift Enter"
+                            })
                     }),
             )
     }

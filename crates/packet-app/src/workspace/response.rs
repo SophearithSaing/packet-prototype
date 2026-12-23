@@ -83,7 +83,7 @@ fn sensitive(name: &str) -> bool {
 }
 
 impl Response {
-    pub(super) fn remask(&mut self, window: &mut Window, cx: &mut Context<Workspace>) {
+    pub(crate) fn remask(&mut self, window: &mut Window, cx: &mut App) {
         if self.revealed {
             self.revealed = false;
             self.refresh(window, cx);

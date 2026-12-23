@@ -112,6 +112,16 @@ impl Shell {
         if self.demo || self.phase != Phase::Ready || window.has_active_dialog(cx) {
             return;
         }
+        self.edit_environments(inspect, None, window, cx);
+    }
+
+    pub(super) fn edit_environments(
+        &self,
+        inspect: Option<Id>,
+        repair: Option<WeakEntity<targets::Panel>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let active = self.library.active_environment;
         let shell = cx.weak_entity();
         let manager = cx.new(|cx| {
@@ -129,6 +139,7 @@ impl Shell {
                 drafts.push(DraftEnv::new(&Environment::new(""), window, cx));
             }
             Manager {
+                repair,
                 shell,
                 drafts,
                 active,
@@ -153,6 +164,7 @@ impl Shell {
 }
 
 struct Manager {
+    repair: Option<WeakEntity<targets::Panel>>,
     shell: WeakEntity<Shell>,
     drafts: Vec<DraftEnv>,
     index: usize,
@@ -306,6 +318,11 @@ impl Manager {
 
     fn remove(&mut self, row: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
         let index = self.index;
+        if row.is_none() && self.repair.is_some() && self.active == Some(self.drafts[index].id) {
+            self.error = Some("Return to the editor to delete the active environment.");
+            cx.notify();
+            return;
+        }
         let message = if row.is_some() {
             "Remove variable?"
         } else {
@@ -377,6 +394,7 @@ impl Manager {
             return;
         }
         self.busy = true;
+        let repair = self.repair.clone();
         self.error = None;
         cx.notify();
         let store = cx.background_spawn(async move {
@@ -396,7 +414,7 @@ impl Manager {
             }
             let _ = cx.update(|window, cx| {
                 shell.update(cx, |shell, cx| {
-                    shell.write(next, window, cx, move |_, result, window, cx| {
+                    shell.write(next, window, cx, move |shell, result, window, cx| {
                         if let Err(error) = result {
                             let _ = view.update(cx, |view, cx| {
                                 view.busy = false;
@@ -405,6 +423,10 @@ impl Manager {
                             });
                         } else {
                             window.close_dialog(cx);
+                            if let Some(panel) = repair {
+                                let _ =
+                                    panel.update(cx, |panel, cx| panel.repaired(shell, window, cx));
+                            }
                         }
                     });
                 })
@@ -477,17 +499,19 @@ impl Manager {
                             .min_w_0()
                             .child(Input::new(&env.name).aria_label("Environment name")),
                     )
-                    .child(
-                        button("activate")
-                            .text_color(rgb(ACTIVE))
-                            .child(if active { "✓ Active" } else { "Set active" })
-                            .on_click(cx.listener(|view, _, _, cx| {
-                                let id = Some(view.drafts[view.index].id);
-                                view.active = if view.active == id { None } else { id };
-                                view.dirty = true;
-                                cx.notify();
-                            })),
-                    )
+                    .when(self.repair.is_none(), |row| {
+                        row.child(
+                            button("activate")
+                                .text_color(rgb(ACTIVE))
+                                .child(if active { "✓ Active" } else { "Set active" })
+                                .on_click(cx.listener(|view, _, _, cx| {
+                                    let id = Some(view.drafts[view.index].id);
+                                    view.active = if view.active == id { None } else { id };
+                                    view.dirty = true;
+                                    cx.notify();
+                                })),
+                        )
+                    })
                     .child(
                         button("duplicate")
                             .aria_label("Duplicate environment")
@@ -635,7 +659,7 @@ impl Render for Manager {
                 if event.keystroke.modifiers.alt && !view.busy {
                     match event.keystroke.key.as_str() {
                         "v" if !view.drafts.is_empty() => view.add_variable(window, cx),
-                        "a" if !view.drafts.is_empty() => {
+                        "a" if !view.drafts.is_empty() && view.repair.is_none() => {
                             view.active = Some(view.drafts[view.index].id);
                             view.dirty = true;
                             cx.notify();

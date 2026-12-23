@@ -124,6 +124,12 @@ impl Shell {
     }
 
     pub fn close_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.run.is_some() {
+            if !window.has_active_dialog(cx) {
+                self.leave_results(true, window, cx);
+            }
+            return;
+        }
         if self.phase == Phase::Saving {
             return;
         }
@@ -251,6 +257,13 @@ impl Shell {
                     return;
                 };
                 self.drafts.remove(index);
+                if self
+                    .last_run
+                    .as_ref()
+                    .is_some_and(|run| run.request_id == id)
+                {
+                    self.last_run = None;
+                }
                 if self.drafts.is_empty() {
                     self.active = 0;
                     self.welcome.focus(window, cx);

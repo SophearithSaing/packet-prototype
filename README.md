@@ -74,6 +74,24 @@ and Alt+X expands the pane. Ctrl+Shift+C copies the original text body or
 the displayed fields. Cookie values are masked until you choose Reveal.
 Alt+Esc cancels a pending send.
 
+## Compare environments
+
+Use **Send to multiple…** or Ctrl+Shift+Enter (Command+Shift+Enter on macOS).
+Choose two or three distinct destinations with the arrow keys and Space.
+For example, use `{{host}}/orders` and give each environment a different
+`host` value. Use **Edit environments…** to fix missing variables and
+**Preview requests** to inspect substitutions with secrets masked.
+The payload menu changes only this run. Tab to **Send N requests** to proceed.
+Production always starts unchecked. Writes, Production, remote destinations
+and credentials in the query require a second confirmation.
+
+Alt+1–3 focuses a result. Ctrl+F searches that pane, Alt+X expands it and
+Alt+Esc cancels only its pending request. Escape closes search, restores the
+columns or returns to the original request. **Last run** reopens the most
+recent comparison while its request tab stays open. **Run again** reviews
+the previous template with fresh environment values and lets you load newer
+edits explicitly. Comparisons stay in memory and leave single responses intact.
+
 Use `cargo run --locked -- --demo` to open the offline order example. Switch
 payloads with Alt+1–9 (Option on macOS), add with `+`, or duplicate with Ctrl+D
 (Command+D on macOS) while editing a body. Rename the active payload with

@@ -3,6 +3,8 @@ mod create;
 mod environments;
 mod explorer;
 mod persistence;
+mod results;
+mod targets;
 
 use create::Item;
 use explorer::Explorer;
@@ -33,6 +35,7 @@ actions!(
         FocusEnvironment,
         ManageEnvironments,
         ManageCookies,
+        ReviewTargets,
         SetCollectionAuth,
         NewCollection,
         NewFolder,
@@ -47,6 +50,16 @@ actions!(
 );
 
 pub fn bind_keys(cx: &mut App) {
+    results::bind_keys(cx);
+    cx.bind_keys([KeyBinding::new(
+        if cfg!(target_os = "macos") {
+            "cmd-shift-enter"
+        } else {
+            "ctrl-shift-enter"
+        },
+        ReviewTargets,
+        Some("Packet || Results"),
+    )]);
     cx.bind_keys([
         KeyBinding::new(
             if cfg!(target_os = "macos") {
@@ -55,7 +68,7 @@ pub fn bind_keys(cx: &mut App) {
                 "ctrl-shift-j"
             },
             ManageCookies,
-            Some("Packet"),
+            Some("Packet || Results"),
         ),
         KeyBinding::new(
             if cfg!(target_os = "macos") {
@@ -168,6 +181,8 @@ enum Phase {
 }
 
 pub struct Shell {
+    run: Option<results::Run>,
+    last_run: Option<results::Run>,
     environment_focus: FocusHandle,
     jars: packet_services::cookies::SharedJars,
     explorer: Explorer,
@@ -206,6 +221,8 @@ impl Shell {
 
     fn empty(demo: bool, cx: &mut Context<Self>) -> Self {
         Self {
+            run: None,
+            last_run: None,
             environment_focus: cx.focus_handle(),
             jars: Default::default(),
             explorer: Explorer::new(cx),
@@ -453,6 +470,9 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(run) = &self.run {
+            return self.results(run, window, cx);
+        }
         let compact = window.viewport_size().width < px(1180.);
         if compact && !self.explorer.compact && self.explorer.visible {
             self.toggle_explorer(window, cx);
@@ -460,136 +480,150 @@ impl Render for Shell {
         self.explorer.compact = compact;
         let client_title = cfg!(target_os = "linux")
             && matches!(window.window_decorations(), Decorations::Client { .. });
-        let page =
-            div()
-                .size_full()
-                .flex()
-                .flex_col()
-                .key_context("Packet")
-                .on_action(
-                    cx.listener(|shell, _: &crate::workspace::FocusUrl, window, cx| {
-                        if let Some(draft) = shell.drafts.get(shell.active) {
-                            draft
-                                .editor
-                                .update(cx, |editor, cx| editor.select_url(window, cx));
-                        }
-                    }),
-                )
-                .on_action(cx.listener(|shell, _: &FocusEnvironment, window, cx| {
-                    if !shell.demo && shell.phase == Phase::Ready {
-                        shell.environment_focus.focus(window, cx);
-                    }
-                }))
-                .on_action(
-                    cx.listener(|shell, _: &ManageCookies, window, cx| shell.cookies(window, cx)),
-                )
-                .on_action(cx.listener(|shell, _: &SetCollectionAuth, window, cx| {
-                    shell.collection_auth(window, cx)
-                }))
-                .on_action(cx.listener(|shell, _: &ManageEnvironments, window, cx| {
-                    shell.environments(None, window, cx)
-                }))
-                .on_action(cx.listener(|shell, _: &NextGroup, window, cx| {
-                    shell.cycle_focus(false, window, cx)
-                }))
-                .on_action(cx.listener(|shell, _: &PreviousGroup, window, cx| {
-                    shell.cycle_focus(true, window, cx)
-                }))
-                .on_action(cx.listener(|shell, _: &NewCollection, window, cx| {
-                    shell.form(Item::Collection, None, window, cx)
-                }))
-                .on_action(cx.listener(|shell, _: &NewFolder, window, cx| {
-                    shell.form(Item::Folder, None, window, cx)
-                }))
-                .on_action(cx.listener(|shell, _: &ToggleExplorer, window, cx| {
-                    shell.toggle_explorer(window, cx)
-                }))
-                .on_action(
-                    cx.listener(|shell, _: &SaveRequest, window, cx| shell.save_active(window, cx)),
-                )
-                .on_action(cx.listener(|shell, _: &CloseRequest, window, cx| {
+        let page = div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .key_context("Packet")
+            .on_action(cx.listener(|shell, _: &ReviewTargets, window, cx| shell.review(window, cx)))
+            .on_action(
+                cx.listener(|shell, _: &crate::workspace::FocusUrl, window, cx| {
                     if let Some(draft) = shell.drafts.get(shell.active) {
-                        shell.close(Close::Tab(draft.id), window, cx);
+                        draft
+                            .editor
+                            .update(cx, |editor, cx| editor.select_url(window, cx));
                     }
-                }))
-                .on_action(cx.listener(|shell, _: &OpenRecent, window, cx| {
-                    if let Some(&id) = shell
-                        .library
-                        .recent
-                        .iter()
-                        .find(|&&id| !shell.drafts.iter().any(|d| d.id == id))
-                    {
-                        shell.reopen(id, window, cx);
-                    }
-                }))
-                .on_action(
-                    cx.listener(|shell, _: &NewRequest, window, cx| shell.new_request(window, cx)),
-                )
-                .on_action(cx.listener(|shell, _: &NextRequest, window, cx| {
-                    if shell.drafts.len() > 1 {
-                        shell.select((shell.active + 1) % shell.drafts.len(), window, cx);
-                    }
-                }))
-                .bg(rgb(PAPER))
-                .font_family(INTER)
-                .text_size(px(14.))
-                .text_color(rgb(INK))
-                .when(client_title, |page| {
-                    page.child(TitleBar::new().on_close_window(
-                        cx.listener(|shell, _, window, cx| shell.close_window(window, cx)),
-                    ))
-                })
-                .child(
-                    bar(56.)
-                        .child(signature())
-                        .when(
-                            !self.demo && matches!(self.phase, Phase::Ready | Phase::Saving),
-                            |row| {
-                                row.child(
-                                    button("toggle-explorer")
-                                        .aria_label("Toggle collections")
-                                        .child(icon('\u{e9e2}'))
-                                        .on_click(cx.listener(|shell, _, window, cx| {
-                                            shell.toggle_explorer(window, cx)
-                                        })),
-                                )
-                            },
-                        )
-                        .child(div().flex_1())
-                        .when(self.demo, |row| row.child("Offline example"))
-                        .when(
-                            !self.demo && matches!(self.phase, Phase::Ready | Phase::Saving),
-                            |row| {
-                                row.child(
-                                    button("cookies")
-                                        .child(icon('\u{eaac}'))
-                                        .child("Cookies")
-                                        .on_click(cx.listener(|shell, _, window, cx| {
-                                            shell.cookies(window, cx)
-                                        })),
-                                )
-                                .child(self.environment_menu(cx))
-                            },
-                        )
-                        .when(!self.demo && !self.drafts.is_empty(), |row| {
+                }),
+            )
+            .on_action(cx.listener(|shell, _: &FocusEnvironment, window, cx| {
+                if !shell.demo && shell.phase == Phase::Ready {
+                    shell.environment_focus.focus(window, cx);
+                }
+            }))
+            .on_action(
+                cx.listener(|shell, _: &ManageCookies, window, cx| shell.cookies(window, cx)),
+            )
+            .on_action(cx.listener(|shell, _: &SetCollectionAuth, window, cx| {
+                shell.collection_auth(window, cx)
+            }))
+            .on_action(cx.listener(|shell, _: &ManageEnvironments, window, cx| {
+                shell.environments(None, window, cx)
+            }))
+            .on_action(
+                cx.listener(|shell, _: &NextGroup, window, cx| {
+                    shell.cycle_focus(false, window, cx)
+                }),
+            )
+            .on_action(cx.listener(|shell, _: &PreviousGroup, window, cx| {
+                shell.cycle_focus(true, window, cx)
+            }))
+            .on_action(cx.listener(|shell, _: &NewCollection, window, cx| {
+                shell.form(Item::Collection, None, window, cx)
+            }))
+            .on_action(cx.listener(|shell, _: &NewFolder, window, cx| {
+                shell.form(Item::Folder, None, window, cx)
+            }))
+            .on_action(cx.listener(|shell, _: &ToggleExplorer, window, cx| {
+                shell.toggle_explorer(window, cx)
+            }))
+            .on_action(
+                cx.listener(|shell, _: &SaveRequest, window, cx| shell.save_active(window, cx)),
+            )
+            .on_action(cx.listener(|shell, _: &CloseRequest, window, cx| {
+                if let Some(draft) = shell.drafts.get(shell.active) {
+                    shell.close(Close::Tab(draft.id), window, cx);
+                }
+            }))
+            .on_action(cx.listener(|shell, _: &OpenRecent, window, cx| {
+                if let Some(&id) = shell
+                    .library
+                    .recent
+                    .iter()
+                    .find(|&&id| !shell.drafts.iter().any(|d| d.id == id))
+                {
+                    shell.reopen(id, window, cx);
+                }
+            }))
+            .on_action(
+                cx.listener(|shell, _: &NewRequest, window, cx| shell.new_request(window, cx)),
+            )
+            .on_action(cx.listener(|shell, _: &NextRequest, window, cx| {
+                if shell.drafts.len() > 1 {
+                    shell.select((shell.active + 1) % shell.drafts.len(), window, cx);
+                }
+            }))
+            .bg(rgb(PAPER))
+            .font_family(INTER)
+            .text_size(px(14.))
+            .text_color(rgb(INK))
+            .when(client_title, |page| {
+                page.child(TitleBar::new().on_close_window(
+                    cx.listener(|shell, _, window, cx| shell.close_window(window, cx)),
+                ))
+            })
+            .child(
+                bar(56.)
+                    .child(signature())
+                    .when(
+                        !self.demo && matches!(self.phase, Phase::Ready | Phase::Saving),
+                        |row| {
                             row.child(
-                                button("save")
-                                    .child(if self.phase == Phase::Saving {
-                                        "Saving…"
-                                    } else if self.drafts[self.active].dirty(cx) {
-                                        "Save"
-                                    } else {
-                                        "Saved"
-                                    })
+                                button("toggle-explorer")
+                                    .aria_label("Toggle collections")
+                                    .child(icon('\u{e9e2}'))
                                     .on_click(cx.listener(|shell, _, window, cx| {
-                                        shell.save_active(window, cx)
+                                        shell.toggle_explorer(window, cx)
                                     })),
                             )
+                        },
+                    )
+                    .child(div().flex_1())
+                    .when(
+                        self.last_run.as_ref().is_some_and(|run| {
+                            self.drafts
+                                .get(self.active)
+                                .is_some_and(|d| d.id == run.request_id)
                         }),
-                )
-                .when_some(self.error, |page, error| {
-                    page.child(bar(40.).text_color(rgb(ERROR)).child(error))
-                });
+                        |row| {
+                            row.child(button("last-run").child("Last run").on_click(
+                                cx.listener(|shell, _, window, cx| shell.restore_run(window, cx)),
+                            ))
+                        },
+                    )
+                    .when(self.demo, |row| row.child("Offline example"))
+                    .when(
+                        !self.demo && matches!(self.phase, Phase::Ready | Phase::Saving),
+                        |row| {
+                            row.child(
+                                button("cookies")
+                                    .child(icon('\u{eaac}'))
+                                    .child("Cookies")
+                                    .on_click(cx.listener(|shell, _, window, cx| {
+                                        shell.cookies(window, cx)
+                                    })),
+                            )
+                            .child(self.environment_menu(cx))
+                        },
+                    )
+                    .when(!self.demo && !self.drafts.is_empty(), |row| {
+                        row.child(
+                            button("save")
+                                .child(if self.phase == Phase::Saving {
+                                    "Saving…"
+                                } else if self.drafts[self.active].dirty(cx) {
+                                    "Save"
+                                } else {
+                                    "Saved"
+                                })
+                                .on_click(cx.listener(|shell, _, window, cx| {
+                                    shell.save_active(window, cx)
+                                })),
+                        )
+                    }),
+            )
+            .when_some(self.error, |page, error| {
+                page.child(bar(40.).text_color(rgb(ERROR)).child(error))
+            });
         match self.phase {
             Phase::Loading => return page.child(bar(60.).child("Opening workspace…")),
             Phase::Failed(message) => {
@@ -658,6 +692,76 @@ fn primary(id: &'static str) -> Stateful<Div> {
         .text_color(rgb(PAPER))
         .rounded(px(6.))
         .hover(|style| style.bg(rgb(0x354041)))
+}
+
+// GPUI's Linux fallback prompt clips long destination lists and has no
+// keyboard navigation. Keep both decisions inside the modal focus scope.
+fn confirm_run(
+    title: &'static str,
+    detail: String,
+    cancel: &'static str,
+    accept: String,
+    window: &mut Window,
+    cx: &mut App,
+    confirmed: impl Fn(&mut Window, &mut App) + 'static,
+) {
+    let focus = cx.focus_handle();
+    let initial = focus.clone();
+    let confirmed = std::rc::Rc::new(confirmed);
+    window.open_dialog(cx, move |dialog, window, _| {
+        let confirmed = confirmed.clone();
+        dialog
+            .title(title)
+            .centered()
+            .w(px(580.).min(window.viewport_size().width - px(36.)))
+            .keyboard(false)
+            .overlay_closable(false)
+            .close_button(false)
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(18.))
+                    .on_key_down(|event, window, cx| {
+                        if event.keystroke.key == "escape" {
+                            cx.stop_propagation();
+                            window.close_dialog(cx);
+                        }
+                    })
+                    .child(
+                        div()
+                            .id("warning")
+                            .max_h(window.viewport_size().height - px(220.))
+                            .overflow_y_scroll()
+                            .rounded(px(6.))
+                            .bg(rgb(0xfff2d9))
+                            .text_color(rgb(0x884400))
+                            .p(px(14.))
+                            .text_size(px(14.))
+                            .child(detail.clone()),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_end()
+                            .gap(px(12.))
+                            .child(
+                                button("decline")
+                                    .track_focus(&initial)
+                                    .child(cancel)
+                                    .on_click(|_, window, cx| window.close_dialog(cx)),
+                            )
+                            .child(primary("accept").child(accept.clone()).on_click(
+                                move |_, window, cx| {
+                                    window.close_dialog(cx);
+                                    confirmed(window, cx);
+                                },
+                            )),
+                    ),
+            )
+    });
+    focus.focus(window, cx);
 }
 
 #[cfg(test)]

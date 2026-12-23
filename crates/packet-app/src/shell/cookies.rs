@@ -44,11 +44,14 @@ impl Shell {
         if self.demo || self.phase != Phase::Ready || window.has_active_dialog(cx) {
             return;
         }
-        let address = self
-            .drafts
-            .get(self.active)
-            .map(|d| d.editor.read(cx).address(cx))
-            .unwrap_or_default();
+        let address = if let Some(run) = &self.run {
+            run.snapshot.request.url.clone()
+        } else {
+            self.drafts
+                .get(self.active)
+                .map(|d| d.editor.read(cx).address(cx))
+                .unwrap_or_default()
+        };
         let targets: Vec<_> = std::iter::once(None)
             .chain(self.library.environments.iter().map(Some))
             .map(|environment| JarTarget {
@@ -66,7 +69,14 @@ impl Shell {
             .collect();
         let index = targets
             .iter()
-            .position(|target| target.id == self.library.active_environment)
+            .position(|target| {
+                target.id
+                    == self
+                        .run
+                        .as_ref()
+                        .map(|run| run.target())
+                        .or(self.library.active_environment)
+            })
             .unwrap_or(0);
         let shell = cx.weak_entity();
         let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Find cookies"));
