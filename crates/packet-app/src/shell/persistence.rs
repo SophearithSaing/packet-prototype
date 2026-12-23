@@ -62,6 +62,23 @@ impl Shell {
             return;
         };
         self.phase = Phase::Saving;
+        let target_change = self.library.environment() != next.environment();
+        let mut updating = Vec::new();
+        for draft in &self.drafts {
+            let auth_changes = self
+                .library
+                .collection(draft.parent)
+                .is_some_and(|collection| {
+                    self.library.collection_auth.get(&collection.id)
+                        != next.collection_auth.get(&collection.id)
+                });
+            if target_change || (auth_changes && draft.editor.read(cx).inherits_auth()) {
+                draft
+                    .editor
+                    .update(cx, |editor, cx| editor.set_target_pending(true, window, cx));
+                updating.push(draft.editor.downgrade());
+            }
+        }
         self.error = None;
         cx.notify();
         let save = cx.background_spawn(async move {
@@ -73,6 +90,11 @@ impl Shell {
             let _ = shell.update_in(cx, |shell, window, cx| {
                 shell.store = Some(store);
                 shell.phase = Phase::Ready;
+                for editor in updating {
+                    let _ = editor.update(cx, |editor, cx| {
+                        editor.set_target_pending(false, window, cx)
+                    });
+                }
                 if result.is_ok() {
                     for old in &shell.library.environments {
                         if !next.environments.iter().any(|e| e.id == old.id)
@@ -83,7 +105,7 @@ impl Shell {
                     }
                     for draft in &shell.drafts {
                         draft.editor.update(cx, |editor, cx| {
-                            editor.configure(&next, draft.parent, &shell.jars, cx)
+                            editor.configure(&shell.library, &next, draft.parent, &shell.jars, cx)
                         });
                     }
                     shell.library = next;

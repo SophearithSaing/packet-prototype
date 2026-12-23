@@ -85,6 +85,7 @@ pub struct Workspace {
     auth_panel: auth::Panel,
     table: fields::Table,
     environment: Option<packet_core::Environment>,
+    target_pending: bool,
     inherited: packet_core::Auth,
     jars: SharedJars,
     fields: packet_core::Fields,
@@ -126,8 +127,33 @@ impl Workspace {
         cx.notify();
     }
 
+    pub fn inherits_auth(&self) -> bool {
+        self.fields.auth.scheme == packet_core::Scheme::Inherit
+    }
+
+    pub fn set_target_pending(
+        &mut self,
+        pending: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.target_pending = pending;
+        if pending {
+            for case in &mut self.payloads {
+                if let Some(response) = &mut case.response {
+                    response.remask(window, cx);
+                }
+                if case.pending.take().is_some() {
+                    case.notice = Some("Cancelled · The server may have received this request.");
+                }
+            }
+        }
+        cx.notify();
+    }
+
     pub fn configure(
         &mut self,
+        previous: &packet_core::Library,
         library: &packet_core::Library,
         parent: Option<Id>,
         jars: &SharedJars,
@@ -143,29 +169,38 @@ impl Workspace {
             .unwrap_or_default();
         let before = self.environment.as_ref().map(|env| env.id);
         let after = library.active_environment;
+        let auth_changed = self.inherited != inherited && self.inherits_auth();
         for case in &mut self.payloads {
-            case.inactive.retain(|scope, _| {
-                scope.is_none()
-                    || library
-                        .environments
-                        .iter()
-                        .any(|env| Some(env.id) == *scope)
-            });
-            if self.inherited != inherited || (before == after && self.environment != environment) {
+            if auth_changed {
                 case.changed();
                 case.pending = None;
             }
             if before != after {
                 case.pending = None;
                 case.notice = None;
-                if let Some(result) = case.response.take()
-                    && (before.is_none()
-                        || library.environments.iter().any(|e| Some(e.id) == before))
-                {
+                if let Some(result) = case.response.take() {
                     case.inactive.insert(before, result);
                 }
-                case.response = case.inactive.remove(&after);
                 self.expanded = false;
+            } else if self.environment != environment {
+                case.pending = None;
+                case.notice = None;
+                if let Some(result) = &mut case.response {
+                    result.previous = true;
+                }
+            }
+            case.inactive.retain(|scope, result| {
+                let Some(id) = scope else { return true };
+                let Some(env) = library.environments.iter().find(|e| e.id == *id) else {
+                    return false;
+                };
+                if !previous.environments.contains(env) {
+                    result.previous = true;
+                }
+                true
+            });
+            if before != after {
+                case.response = case.inactive.remove(&after);
             }
         }
         self.environment = environment;
@@ -226,6 +261,7 @@ impl Workspace {
             auth_panel: auth::Panel::new(&request.fields.auth, window, cx),
             table: fields::Table::new(cx),
             environment: None,
+            target_pending: false,
             inherited: packet_core::Auth::default(),
             jars: SharedJars::default(),
             fields,
@@ -620,8 +656,14 @@ impl Render for Workspace {
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_size(px(14.))
                                 .hover(|style| style.bg(rgb(0x354041)))
-                                .child(if pending { "Cancel" } else { "Send" })
-                                .when(!pending, |button| {
+                                .child(if self.target_pending {
+                                    "Updating target…"
+                                } else if pending {
+                                    "Cancel"
+                                } else {
+                                    "Send"
+                                })
+                                .when(!pending && !self.target_pending, |button| {
                                     button.child(if cfg!(target_os = "macos") {
                                         "⌘ ↵"
                                     } else {

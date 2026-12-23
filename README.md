@@ -54,6 +54,8 @@ request to substitute a variable. Text values are stored in SQLite. Choose
 Secret before entering credentials. Secret values require a working OS
 credential store (Secret Service on Linux). There is no plaintext fallback.
 Duplicating an environment leaves secret values and session cookies behind.
+Changing the target cancels pending sends locally. Switch back to see the
+last response for that environment while the request remains open.
 
 Alt+A opens Auth. Choose a secret variable or store a credential for the
 current environment, then save the request. **Use as collection default**

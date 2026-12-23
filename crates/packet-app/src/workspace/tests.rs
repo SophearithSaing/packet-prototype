@@ -143,6 +143,80 @@ fn selecting_auth_never_dispatches_and_retains_payload(cx: &mut TestAppContext) 
 }
 
 #[gpui::test]
+fn switching_environments_preserves_each_result_and_marks_only_changed_targets(
+    cx: &mut TestAppContext,
+) {
+    use packet_core::{Environment, Library};
+    let (workspace, cx) = open_editor(cx, false);
+    let a = Environment::new("A");
+    let b = Environment::new("B");
+    let mut current = Library {
+        active_environment: Some(a.id),
+        environments: vec![a.clone(), b.clone()],
+        ..Default::default()
+    };
+    let jars = SharedJars::default();
+    cx.update(|window, cx| {
+        workspace.update(cx, |view, cx| {
+            let reply = |text: &str| packet_services::Reply {
+                status: "200 OK".into(),
+                elapsed_ms: 1,
+                media_type: "text/plain".into(),
+                data: text.as_bytes().to_vec(),
+                headers: vec![],
+            };
+            view.configure(&current, &current, None, &jars, cx);
+            view.payloads[0].set_response(reply("A"), false, window, cx);
+            let mut other = current.clone();
+            other.active_environment = Some(b.id);
+            view.set_target_pending(true, window, cx);
+            view.send(window, cx);
+            assert_eq!(view.next_run, 0);
+            view.set_target_pending(false, window, cx);
+            view.configure(&current, &other, None, &jars, cx);
+            assert!(view.payloads[0].response.is_none());
+            view.payloads[0].set_response(reply("B"), false, window, cx);
+            let mut edited = other.clone();
+            edited.environments[0].production = true;
+            view.configure(&other, &edited, None, &jars, cx);
+            assert!(!view.payloads[0].response.as_ref().unwrap().previous);
+            current.environments = edited.environments.clone();
+            view.configure(&edited, &current, None, &jars, cx);
+            let response = view.payloads[0].response.as_ref().unwrap();
+            assert!(response.previous);
+            assert_eq!(response.body.read(cx).value().as_ref(), "A");
+            view.configure(&current, &edited, None, &jars, cx);
+            let response = view.payloads[0].response.as_ref().unwrap();
+            assert!(!response.previous);
+            assert_eq!(response.body.read(cx).value().as_ref(), "B");
+        })
+    });
+}
+
+#[gpui::test]
+fn editing_a_reviewed_request_invalidates_approval(cx: &mut TestAppContext) {
+    let (workspace, cx) = open_editor(cx, false);
+    cx.simulate_input("https://example.invalid");
+    cx.simulate_keystrokes(SEND);
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        workspace.read(cx).url.clone().update(cx, |url, cx| {
+            url.replace_all("https://changed.invalid", window, cx)
+        });
+    });
+    cx.simulate_prompt_answer("Send");
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let view = workspace.read(cx);
+        assert!(view.client.get().is_none());
+        assert_eq!(
+            view.payloads[0].notice,
+            Some("Inputs changed. Review and send again.")
+        );
+    });
+}
+
+#[gpui::test]
 fn cancelling_production_confirmation_does_not_start_http(cx: &mut TestAppContext) {
     let (workspace, cx) = open_editor(cx, false);
     cx.update(|_, cx| {

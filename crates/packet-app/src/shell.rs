@@ -235,7 +235,7 @@ impl Shell {
         let editor =
             cx.new(|cx| Workspace::restore(self.demo, request, self.client.clone(), window, cx));
         editor.update(cx, |view, cx| {
-            view.configure(&self.library, entry.parent, &self.jars, cx)
+            view.configure(&self.library, &self.library, entry.parent, &self.jars, cx)
         });
         let changes = cx.observe(&editor, |_, _, cx| cx.notify());
         self.drafts.push(Draft {

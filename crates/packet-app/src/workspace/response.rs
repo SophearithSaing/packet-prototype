@@ -78,14 +78,18 @@ fn pretty_json(reply: &Reply) -> Option<String> {
 }
 
 fn sensitive(name: &str) -> bool {
-    name.contains("cookie")
-        || name.contains("token")
-        || name.contains("authorization")
-        || name.contains("api-key")
-        || name.contains("secret")
+    packet_core::sensitive(name)
+        || matches!(name, "location" | "content-location" | "link" | "refresh")
 }
 
 impl Response {
+    pub(super) fn remask(&mut self, window: &mut Window, cx: &mut Context<Workspace>) {
+        if self.revealed {
+            self.revealed = false;
+            self.refresh(window, cx);
+        }
+    }
+
     pub fn new(
         reply: Reply,
         previous: bool,

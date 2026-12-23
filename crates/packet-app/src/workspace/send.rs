@@ -8,7 +8,7 @@ use crate::payload::Pending;
 impl Workspace {
     pub(super) fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let case = &mut self.payloads[self.active];
-        if self.demo || case.pending.is_some() {
+        if self.demo || self.target_pending || case.pending.is_some() {
             return;
         }
         if case.error.is_some() {
@@ -20,6 +20,7 @@ impl Workspace {
         self.expanded = false;
         let mut request = self.snapshot(cx);
         request.cases.retain(|case| case.id == request.selected);
+        let selected = request.selected;
         let environment = self.environment.clone();
         let inherited = self.inherited.clone();
         let jars = self.jars.clone();
@@ -59,8 +60,12 @@ impl Workspace {
             let authorized = prepared.authorize(confirmed)?;
             if !ui
                 .update(|_, cx| {
-                    view.upgrade()
-                        .is_some_and(|v| v.read(cx).revision == revision)
+                    view.upgrade().is_some_and(|v| {
+                        let current = v.read(cx);
+                        current.revision == revision
+                            && !current.target_pending
+                            && current.payloads[current.active].id == selected
+                    })
                 })
                 .unwrap_or(false)
             {
