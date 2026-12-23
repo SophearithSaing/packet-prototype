@@ -1,6 +1,6 @@
 # 02 — Request safety
 
-Status: In progress
+Status: Completed
 
 **Problem:** Two environments can share a host, so one could accidentally use the other's login.
 
@@ -21,3 +21,7 @@ Status: In progress
 **Problem:** Another request can change the session while a confirmation is open.
 
 **Decision:** Capture eligible cookies during preparation and stop the send if they change before dispatch.
+
+**Problem:** After switching environments, keyboard focus stayed on the selector and the send shortcut stopped working.
+
+**Decision:** Return focus to the request URL when the switch finishes if the user is still on the selector.

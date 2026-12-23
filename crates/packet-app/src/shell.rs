@@ -466,6 +466,15 @@ impl Render for Shell {
                 .flex()
                 .flex_col()
                 .key_context("Packet")
+                .on_action(
+                    cx.listener(|shell, _: &crate::workspace::FocusUrl, window, cx| {
+                        if let Some(draft) = shell.drafts.get(shell.active) {
+                            draft
+                                .editor
+                                .update(cx, |editor, cx| editor.select_url(window, cx));
+                        }
+                    }),
+                )
                 .on_action(cx.listener(|shell, _: &FocusEnvironment, window, cx| {
                     if !shell.demo && shell.phase == Phase::Ready {
                         shell.environment_focus.focus(window, cx);

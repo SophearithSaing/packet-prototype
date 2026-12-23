@@ -77,8 +77,16 @@ impl Shell {
                                     }
                                     let mut next = shell.library.clone();
                                     next.active_environment = id;
-                                    shell.write(next, window, cx, |shell, result, _, _| {
-                                        shell.error = result.err()
+                                    shell.write(next, window, cx, |shell, result, window, cx| {
+                                        shell.error = result.err();
+                                        if result.is_ok()
+                                            && shell.environment_focus.is_focused(window)
+                                            && let Some(draft) = shell.drafts.get(shell.active)
+                                        {
+                                            draft.editor.update(cx, |editor, cx| {
+                                                editor.focus_url(window, cx)
+                                            });
+                                        }
                                     });
                                 });
                             }),

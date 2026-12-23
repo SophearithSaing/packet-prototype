@@ -397,6 +397,15 @@ mod tests {
         cx.update(|_, cx| assert_eq!(shell.read(cx).rows(cx).len(), 3));
         cx.simulate_keystrokes("right down enter");
         cx.update(|_, cx| assert_eq!(shell.read(cx).drafts.len(), 1));
+        cx.simulate_keystrokes(&key("e"));
+        cx.simulate_keystrokes(&key("l"));
+        cx.simulate_input("http://localhost");
+        cx.update(|_, cx| {
+            assert_eq!(
+                shell.read(cx).drafts[0].editor.read(cx).address(cx),
+                "http://localhost"
+            )
+        });
     }
 
     #[gpui::test]

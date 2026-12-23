@@ -57,7 +57,7 @@ pub fn bind_keys(cx: &mut App) {
                 "ctrl-l"
             },
             FocusUrl,
-            scope,
+            Some("Workspace || Packet"),
         ),
         KeyBinding::new(
             if cfg!(target_os = "macos") {
@@ -363,6 +363,13 @@ impl Workspace {
         self.url.focus_handle(cx).focus(window, cx);
     }
 
+    pub fn select_url(&self, window: &mut Window, cx: &mut App) {
+        self.url.update(cx, |input, cx| {
+            input.focus(window, cx);
+            input.select_all(window, cx);
+        });
+    }
+
     pub fn focus_groups(&self, cx: &App) -> Vec<gpui::FocusHandle> {
         let mut groups = vec![self.url.focus_handle(cx)];
         let case = &self.payloads[self.active];
@@ -617,10 +624,7 @@ impl Render for Workspace {
                 view.select(action.0, window, cx)
             }))
             .on_action(cx.listener(|view, _: &FocusUrl, window, cx| {
-                view.url.update(cx, |input, cx| {
-                    input.focus(window, cx);
-                    input.select_all(window, cx);
-                });
+                view.select_url(window, cx);
             }))
             .size_full()
             .flex()
