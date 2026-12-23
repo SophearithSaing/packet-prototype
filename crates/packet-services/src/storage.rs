@@ -5,6 +5,7 @@ use rusqlite::{Connection, OpenFlags, params};
 use std::path::Path;
 
 pub struct Store {
+    pub history: crate::history::History,
     connection: Connection,
     revision: i64,
 }
@@ -62,6 +63,7 @@ impl Store {
         library.validate()?;
         Ok((
             Self {
+                history: crate::history::History::new(path),
                 connection: db,
                 revision,
             },

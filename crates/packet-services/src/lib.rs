@@ -1,6 +1,7 @@
 //! Workspace storage, credential access and HTTP execution.
 pub mod cookies;
 pub mod credentials;
+pub mod history;
 pub mod review;
 pub mod storage;
 use std::{
