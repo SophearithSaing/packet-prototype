@@ -1,6 +1,6 @@
 mod auth;
 mod fields;
-mod response;
+pub(crate) mod response;
 mod send;
 mod tabs;
 pub use response::Response;
@@ -578,7 +578,7 @@ fn metadata() -> Div {
         .text_color(rgb(MUTED))
 }
 
-fn code(state: &Entity<EditorState>, label: &'static str, readonly: bool) -> Div {
+pub(crate) fn code(state: &Entity<EditorState>, label: &'static str, readonly: bool) -> Div {
     div().flex_1().min_h_0().overflow_hidden().child(
         Editor::new(state)
             .readonly(readonly)

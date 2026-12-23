@@ -5,14 +5,14 @@ use packet_services::Reply;
 actions!(packet, [CancelSend]);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Tab {
+pub(crate) enum Tab {
     Body,
     Headers,
     Cookies,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Command {
+pub(crate) enum Command {
     Tab(Tab),
     Pretty,
     Reveal,
@@ -24,11 +24,11 @@ enum Command {
 
 #[derive(Clone, PartialEq, Debug, Action)]
 #[action(no_json)]
-pub(super) struct Inspect(Command);
+pub(crate) struct Inspect(pub Command);
 
 pub(super) fn bind_keys(cx: &mut App) {
-    let scope = Some("Workspace");
-    cx.bind_keys([KeyBinding::new("alt-escape", CancelSend, scope)]);
+    let scope = Some("Workspace || Results");
+    cx.bind_keys([KeyBinding::new("alt-escape", CancelSend, Some("Workspace"))]);
     cx.bind_keys(
         [
             ("alt-b", Command::Tab(Tab::Body)),
@@ -52,7 +52,7 @@ pub(super) fn bind_keys(cx: &mut App) {
 }
 
 pub struct Response {
-    reply: Reply,
+    pub(crate) reply: Reply,
     pub body: Entity<EditorState>,
     pub previous: bool,
     tab: Tab,
@@ -90,12 +90,7 @@ impl Response {
         }
     }
 
-    pub fn new(
-        reply: Reply,
-        previous: bool,
-        window: &mut Window,
-        cx: &mut Context<Workspace>,
-    ) -> Self {
+    pub fn new(reply: Reply, previous: bool, window: &mut Window, cx: &mut App) -> Self {
         let pretty = pretty_json(&reply);
         let text = pretty
             .as_deref()
@@ -126,7 +121,7 @@ impl Response {
         json: bool,
         wrap: bool,
         window: &mut Window,
-        cx: &mut Context<Workspace>,
+        cx: &mut App,
     ) -> Entity<EditorState> {
         cx.new(|cx| {
             EditorState::new(window, cx)
@@ -171,7 +166,7 @@ impl Response {
         }
     }
 
-    fn refresh(&mut self, window: &mut Window, cx: &mut Context<Workspace>) {
+    fn refresh(&mut self, window: &mut Window, cx: &mut App) {
         let json = self.tab == Tab::Body && self.show_pretty;
         let text = if json {
             self.pretty.clone()
@@ -187,6 +182,45 @@ impl Response {
             Tab::Cookies => "No cookies received".into(),
         });
         self.body = Self::editor(text, json, self.wrap, window, cx);
+    }
+
+    pub(crate) fn apply(&mut self, command: Command, window: &mut Window, cx: &mut App) {
+        match command {
+            Command::Tab(tab) => {
+                if self.tab != tab {
+                    self.tab = tab;
+                    self.revealed = false;
+                    self.refresh(window, cx);
+                }
+            }
+            Command::Pretty if self.tab == Tab::Body && self.pretty.is_some() => {
+                self.show_pretty = !self.show_pretty;
+                self.refresh(window, cx);
+            }
+            Command::Pretty => return,
+            Command::Reveal => {
+                self.revealed = !self.revealed;
+                self.refresh(window, cx);
+            }
+            Command::Wrap => {
+                self.wrap = !self.wrap;
+                self.body
+                    .update(cx, |editor, cx| editor.set_soft_wrap(self.wrap, window, cx));
+            }
+            Command::Find => {
+                self.body
+                    .update(cx, |editor, cx| editor.open_search(false, cx));
+                return;
+            }
+            Command::Copy => {
+                if let Some(text) = self.original() {
+                    cx.write_to_clipboard(ClipboardItem::new_string(text));
+                }
+                return;
+            }
+            Command::Expand => {}
+        }
+        self.body.focus_handle(cx).focus(window, cx);
     }
 }
 
@@ -204,44 +238,10 @@ impl Workspace {
         let Some(response) = &mut case.response else {
             return;
         };
-        match action.0 {
-            Command::Tab(tab) => {
-                if response.tab != tab {
-                    response.tab = tab;
-                    response.revealed = false;
-                    response.refresh(window, cx);
-                }
-            }
-            Command::Pretty if response.tab == Tab::Body && response.pretty.is_some() => {
-                response.show_pretty = !response.show_pretty;
-                response.refresh(window, cx);
-            }
-            Command::Pretty => return,
-            Command::Reveal => {
-                response.revealed = !response.revealed;
-                response.refresh(window, cx);
-            }
-            Command::Wrap => {
-                response.wrap = !response.wrap;
-                response.body.update(cx, |editor, cx| {
-                    editor.set_soft_wrap(response.wrap, window, cx)
-                });
-            }
-            Command::Find => {
-                response
-                    .body
-                    .update(cx, |editor, cx| editor.open_search(false, cx));
-                return;
-            }
-            Command::Copy => {
-                if let Some(text) = response.original() {
-                    cx.write_to_clipboard(ClipboardItem::new_string(text));
-                }
-                return;
-            }
-            Command::Expand => self.expanded = !self.expanded,
+        if action.0 == Command::Expand {
+            self.expanded = !self.expanded;
         }
-        response.body.focus_handle(cx).focus(window, cx);
+        response.apply(action.0, window, cx);
         cx.notify();
     }
 
@@ -324,7 +324,20 @@ impl Workspace {
                     .aria_label("Toggle expanded response")
                     .child(icon('\u{f1ce}')),
             );
-        let tools = bar(52.)
+        response.content(header, false, control)
+    }
+}
+
+impl Response {
+    pub(crate) fn content(
+        &self,
+        header: Div,
+        compact: bool,
+        control: impl Fn(&'static str, Command) -> Stateful<Div>,
+    ) -> Div {
+        let response = self;
+        let reply = &self.reply;
+        let tools = bar(if compact { 44. } else { 52. })
             .gap(px(4.))
             .px(px(12.))
             .children(
@@ -366,7 +379,7 @@ impl Workspace {
                             } else {
                                 "Raw"
                             })
-                            .child(icon('\u{e5cf}')),
+                            .when(!compact, |button| button.child(icon('\u{e5cf}'))),
                     )
                 },
             )
@@ -387,13 +400,16 @@ impl Workspace {
                     .aria_label("Find in response")
                     .child(icon('\u{ef7a}')),
             )
-            .when(response.tab != Tab::Body || reply.text().is_some(), |row| {
-                row.child(
-                    control("copy", Command::Copy)
-                        .aria_label("Copy response")
-                        .child(icon('\u{e14d}')),
-                )
-            });
+            .when(
+                !compact && (response.tab != Tab::Body || reply.text().is_some()),
+                |row| {
+                    row.child(
+                        control("copy", Command::Copy)
+                            .aria_label("Copy response")
+                            .child(icon('\u{e14d}')),
+                    )
+                },
+            );
         pane()
             .child(header)
             .child(tools)
