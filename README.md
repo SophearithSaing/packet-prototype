@@ -46,6 +46,7 @@ values in the table are decoded. Keep repeated fields on separate rows.
 For URL-encoded and multipart text fields, use one `name=value` per line.
 The `<>` button copies a cURL skeleton with path, query, headers and body redacted.
 
+Ctrl+E focuses the environment selector. Press Enter to open the list.
 Ctrl+Shift+E opens Manage environments. Use Alt+N to add an environment,
 Alt+V for a variable, Alt+A to set the active target, then Ctrl+S to save.
 Inspecting a row leaves the active target unchanged. Use `{{name}}` in a

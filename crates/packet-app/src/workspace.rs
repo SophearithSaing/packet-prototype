@@ -224,7 +224,7 @@ impl Workspace {
         url.focus_handle(cx).focus(window, cx);
         Self {
             auth_panel: auth::Panel::new(&request.fields.auth, window, cx),
-            table: fields::Table::default(),
+            table: fields::Table::new(cx),
             environment: None,
             inherited: packet_core::Auth::default(),
             jars: SharedJars::default(),
@@ -311,7 +311,11 @@ impl Workspace {
         let mut groups = vec![self.url.focus_handle(cx)];
         let case = &self.payloads[self.active];
         if !self.expanded {
-            groups.push(case.body.focus_handle(cx));
+            groups.push(match self.table.page {
+                fields::Page::Body => case.body.focus_handle(cx),
+                fields::Page::Auth => self.auth_panel.focus.clone(),
+                _ => self.table.focus(cx),
+            });
         }
         if let Some(result) = &case.response
             && case.pending.is_none()

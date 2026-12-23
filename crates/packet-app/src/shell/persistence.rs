@@ -290,6 +290,17 @@ mod tests {
         cx.run_until_parked();
         let saved = Store::open(&path).unwrap().1;
         assert_eq!(saved.environments.len(), 2);
+        cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+            "cmd-e enter"
+        } else {
+            "ctrl-e enter"
+        });
+        cx.simulate_keystrokes("down down down enter");
+        cx.run_until_parked();
+        assert_eq!(
+            Store::open(&path).unwrap().1.environment().unwrap().name,
+            "Staging"
+        );
         assert_eq!(saved.environment().unwrap().name, "Development");
         assert_eq!(saved.environment().unwrap().variables[0].name, "host");
         assert_eq!(

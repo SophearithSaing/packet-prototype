@@ -63,7 +63,38 @@ fn keyboard_send_rejects_remote_hosts_and_invalid_json(cx: &mut TestAppContext) 
 }
 
 #[gpui::test]
-fn query_editor_round_trips_repeated_keys_without_losing_disabled_rows(cx: &mut TestAppContext) {
+fn keyboard_can_add_rows_to_empty_sections(cx: &mut TestAppContext) {
+    let (workspace, cx) = open_editor(cx, false);
+    let add = |cx: &mut VisualTestContext, shortcut| {
+        cx.simulate_keystrokes(shortcut);
+        cx.simulate_keystrokes("enter");
+        // GPUI activates a focused div on key release.
+        cx.simulate_event(gpui::KeyUpEvent {
+            keystroke: gpui::Keystroke::parse("enter").unwrap(),
+        });
+    };
+    cx.simulate_input("http://localhost");
+    add(cx, "alt-q");
+    cx.simulate_input("x");
+    cx.simulate_keystrokes("enter");
+    cx.simulate_input("1");
+    add(cx, "alt-r");
+    cx.simulate_input("X-Region");
+    cx.simulate_keystrokes("tab");
+    cx.simulate_input("west");
+    cx.update(|_, cx| {
+        let view = workspace.read(cx);
+        assert_eq!(view.address(cx), "http://localhost?x=1");
+        assert_eq!(
+            view.fields.headers,
+            [packet_core::Field::new("X-Region", "west")]
+        );
+        assert_eq!(view.next_run, 0);
+    });
+}
+
+#[gpui::test]
+fn query_editor_round_trips_repeated_keys_and_reverts_cell(cx: &mut TestAppContext) {
     let (workspace, cx) = open_editor(cx, false);
     cx.simulate_input("http://localhost?x=1&x=2");
     cx.simulate_keystrokes("alt-q enter");

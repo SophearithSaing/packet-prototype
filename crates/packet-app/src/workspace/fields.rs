@@ -28,9 +28,10 @@ pub(super) fn bind_keys(cx: &mut App) {
     );
 }
 
-#[derive(Default)]
 pub(super) struct Table {
     pub page: Page,
+    add_param: gpui::FocusHandle,
+    add_header: gpui::FocusHandle,
     params: Vec<Row>,
     headers: Vec<Row>,
     scroll: ScrollHandle,
@@ -53,6 +54,33 @@ enum Change {
 }
 
 impl Table {
+    pub(super) fn new(cx: &App) -> Self {
+        Self {
+            page: Page::Body,
+            add_param: cx.focus_handle(),
+            add_header: cx.focus_handle(),
+            params: vec![],
+            headers: vec![],
+            scroll: ScrollHandle::new(),
+            original: None,
+        }
+    }
+
+    fn add_button(&self, page: Page) -> &gpui::FocusHandle {
+        if page == Page::Params {
+            &self.add_param
+        } else {
+            &self.add_header
+        }
+    }
+
+    pub(super) fn focus(&self, cx: &App) -> gpui::FocusHandle {
+        self.rows(self.page)
+            .first()
+            .map(|row| row.key.focus_handle(cx))
+            .unwrap_or_else(|| self.add_button(self.page).clone())
+    }
+
     pub fn reset(&mut self, fields: &Fields, window: &mut Window, cx: &mut Context<Workspace>) {
         if self.page == Page::Body {
             self.params.clear();
@@ -210,11 +238,7 @@ impl Workspace {
         self.table
             .scroll
             .scroll_to_item(usize::from(page == Page::Headers));
-        if let Some(first) = self.table.rows(page).first() {
-            first.key.focus_handle(cx).focus(window, cx);
-        } else {
-            self.focus_url(window, cx);
-        }
+        self.table.focus(cx).focus(window, cx);
         cx.notify();
     }
 
@@ -435,6 +459,7 @@ impl Workspace {
                     .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
                     .child(
                         button(title)
+                            .track_focus(self.table.add_button(page))
                             .text_color(rgb(ACTIVE))
                             .child(if params {
                                 "+ Add parameter"

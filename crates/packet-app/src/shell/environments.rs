@@ -60,6 +60,7 @@ impl Shell {
             })
             .unwrap_or_else(|| "No environment".into());
         Button::new("target")
+            .track_focus(&self.environment_focus)
             .label(label)
             .dropdown_caret(true)
             .dropdown_menu(move |mut menu, _, _| {

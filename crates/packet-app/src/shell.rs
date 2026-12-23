@@ -30,6 +30,7 @@ actions!(
     packet,
     [
         NewRequest,
+        FocusEnvironment,
         ManageEnvironments,
         ManageCookies,
         SetCollectionAuth,
@@ -71,7 +72,7 @@ pub fn bind_keys(cx: &mut App) {
             } else {
                 "ctrl-e"
             },
-            ManageEnvironments,
+            FocusEnvironment,
             Some("Packet"),
         ),
         KeyBinding::new("f6", NextGroup, Some("Packet")),
@@ -167,6 +168,7 @@ enum Phase {
 }
 
 pub struct Shell {
+    environment_focus: FocusHandle,
     jars: packet_services::cookies::SharedJars,
     explorer: Explorer,
     library: Library,
@@ -204,6 +206,7 @@ impl Shell {
 
     fn empty(demo: bool, cx: &mut Context<Self>) -> Self {
         Self {
+            environment_focus: cx.focus_handle(),
             jars: Default::default(),
             explorer: Explorer::new(cx),
             phase: Phase::Ready,
@@ -463,6 +466,11 @@ impl Render for Shell {
                 .flex()
                 .flex_col()
                 .key_context("Packet")
+                .on_action(cx.listener(|shell, _: &FocusEnvironment, window, cx| {
+                    if !shell.demo && shell.phase == Phase::Ready {
+                        shell.environment_focus.focus(window, cx);
+                    }
+                }))
                 .on_action(
                     cx.listener(|shell, _: &ManageCookies, window, cx| shell.cookies(window, cx)),
                 )
