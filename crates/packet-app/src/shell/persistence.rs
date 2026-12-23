@@ -27,6 +27,7 @@ impl Shell {
         self.welcome.focus(window, cx);
         match result {
             Ok((store, library)) => {
+                self.journal = Some(store.history.clone());
                 self.phase = Phase::Ready;
                 self.store = Some(store);
                 self.library = library;

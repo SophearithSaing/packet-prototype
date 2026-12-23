@@ -2,6 +2,7 @@ mod cookies;
 mod create;
 mod environments;
 mod explorer;
+mod history;
 mod persistence;
 mod results;
 mod targets;
@@ -35,6 +36,7 @@ actions!(
         FocusEnvironment,
         ManageEnvironments,
         ManageCookies,
+        ShowHistory,
         ReviewTargets,
         SetCollectionAuth,
         NewCollection,
@@ -50,6 +52,15 @@ actions!(
 );
 
 pub fn bind_keys(cx: &mut App) {
+    cx.bind_keys([KeyBinding::new(
+        if cfg!(target_os = "macos") {
+            "cmd-shift-h"
+        } else {
+            "ctrl-shift-h"
+        },
+        ShowHistory,
+        Some("Packet || History"),
+    )]);
     results::bind_keys(cx);
     cx.bind_keys([KeyBinding::new(
         if cfg!(target_os = "macos") {
@@ -181,6 +192,8 @@ enum Phase {
 }
 
 pub struct Shell {
+    history: Option<history::Page>,
+    journal: Option<packet_services::history::History>,
     run: Option<results::Run>,
     last_run: Option<results::Run>,
     environment_focus: FocusHandle,
@@ -221,6 +234,8 @@ impl Shell {
 
     fn empty(demo: bool, cx: &mut Context<Self>) -> Self {
         Self {
+            history: None,
+            journal: None,
             run: None,
             last_run: None,
             environment_focus: cx.focus_handle(),
@@ -252,6 +267,7 @@ impl Shell {
         let editor =
             cx.new(|cx| Workspace::restore(self.demo, request, self.client.clone(), window, cx));
         editor.update(cx, |view, cx| {
+            view.history = self.journal.clone().map(|h| (h, entry.name.clone()));
             view.configure(&self.library, &self.library, entry.parent, &self.jars, cx)
         });
         let changes = cx.observe(&editor, |_, _, cx| cx.notify());
@@ -473,6 +489,9 @@ impl Render for Shell {
         if let Some(run) = &self.run {
             return self.results(run, window, cx);
         }
+        if self.history.is_some() {
+            return self.history_page(window, cx);
+        }
         let compact = window.viewport_size().width < px(1180.);
         if compact && !self.explorer.compact && self.explorer.visible {
             self.toggle_explorer(window, cx);
@@ -485,6 +504,9 @@ impl Render for Shell {
             .flex()
             .flex_col()
             .key_context("Packet")
+            .on_action(
+                cx.listener(|shell, _: &ShowHistory, window, cx| shell.show_history(window, cx)),
+            )
             .on_action(cx.listener(|shell, _: &ReviewTargets, window, cx| shell.review(window, cx)))
             .on_action(
                 cx.listener(|shell, _: &crate::workspace::FocusUrl, window, cx| {
@@ -578,6 +600,14 @@ impl Render for Shell {
                         },
                     )
                     .child(div().flex_1())
+                    .when(
+                        !self.demo && !self.explorer.visible && self.phase == Phase::Ready,
+                        |row| {
+                            row.child(button("history").child("History").on_click(
+                                cx.listener(|shell, _, window, cx| shell.show_history(window, cx)),
+                            ))
+                        },
+                    )
                     .when(
                         self.last_run.as_ref().is_some_and(|run| {
                             self.drafts
@@ -696,7 +726,7 @@ fn primary(id: &'static str) -> Stateful<Div> {
 
 // GPUI's Linux fallback prompt clips long destination lists and has no
 // keyboard navigation. Keep both decisions inside the modal focus scope.
-fn confirm_run(
+pub(crate) fn confirm_run(
     title: &'static str,
     detail: String,
     cancel: &'static str,

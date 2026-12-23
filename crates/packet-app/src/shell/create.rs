@@ -220,6 +220,11 @@ impl Form {
                 if opening {
                     shell.open(&entry, window, cx);
                 } else if let Some(draft) = shell.drafts.iter_mut().find(|d| d.id == entry.id) {
+                    draft.editor.update(cx, |editor, _| {
+                        if let Some((_, name)) = &mut editor.history {
+                            name.clone_from(&entry.name);
+                        }
+                    });
                     draft.name = entry.name.into();
                 }
             });

@@ -6,7 +6,48 @@ use super::Workspace;
 use crate::payload::Pending;
 
 impl Workspace {
+    pub(super) fn verify_history(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(message) = self.history_warning.clone() else {
+            return;
+        };
+        let origin = match self.target().destination(&self.address(cx)) {
+            Ok(url) => url.origin().ascii_serialization(),
+            Err(error) => {
+                self.history_error = Some(error);
+                cx.notify();
+                return;
+            }
+        };
+        let env = self
+            .environment
+            .as_ref()
+            .map_or("No environment", |e| &e.name);
+        let editor = cx.weak_entity();
+        crate::shell::confirm_run(
+            "Verify the target for this draft",
+            format!(
+                "{message}\nCurrent target: {env} · {origin}. Check omitted values before sending."
+            ),
+            "Cancel",
+            "Use current target".into(),
+            window,
+            cx,
+            move |window, cx| {
+                let _ = editor.update(cx, |view, cx| {
+                    view.history_warning = None;
+                    view.history_error = None;
+                    view.focus_url(window, cx);
+                    cx.notify();
+                });
+            },
+        );
+    }
+
     pub(super) fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.history_warning.is_some() {
+            self.verify_history(window, cx);
+            return;
+        }
         let case = &mut self.payloads[self.active];
         if self.demo || self.target_pending || case.pending.is_some() {
             return;
@@ -24,8 +65,10 @@ impl Workspace {
         let environment = self.environment.clone();
         let inherited = self.inherited.clone();
         let jars = self.jars.clone();
+        let history = self.history.clone();
+        let executor = cx.background_executor().clone();
         let prepare = cx.background_spawn(async move {
-            Prepared::new(
+            let prepared = Prepared::new(
                 &request,
                 Target {
                     environment: environment.as_ref(),
@@ -33,14 +76,15 @@ impl Workspace {
                 },
                 &inherited,
                 jars,
-            )
+            )?;
+            Ok::<_, &'static str>((prepared, request, environment, inherited))
         });
         let client = self.client.clone();
         let mut ui = window.to_async(cx);
         let view = cx.weak_entity();
         let revision = self.revision;
         let reply = async move {
-            let prepared = prepare.await?;
+            let (prepared, request, environment, inherited) = prepare.await?;
             let confirmed = if let Some(message) = prepared.confirmation() {
                 let answer = ui
                     .update(|window, cx| {
@@ -75,7 +119,32 @@ impl Workspace {
                 .get_or_init(HttpClient::new)
                 .as_ref()
                 .map_err(|e| *e)?;
-            client.send(authorized).await
+            let capture = history.map(|(db, name)| {
+                (
+                    db,
+                    packet_services::history::Capture::new(
+                        name,
+                        request,
+                        &inherited,
+                        environment.as_ref(),
+                        &authorized,
+                    ),
+                )
+            });
+            let result = client.send(authorized).await;
+            if let Some((db, capture)) = capture {
+                let (result, error) = executor
+                    .spawn(async move {
+                        let error = capture.finish(&db, &result).err();
+                        (result, error)
+                    })
+                    .await;
+                let _ =
+                    ui.update(|_, cx| view.update(cx, |editor, _| editor.history_error = error));
+                result
+            } else {
+                result
+            }
         };
         self.start(reply, window, cx);
     }

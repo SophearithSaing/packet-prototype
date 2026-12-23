@@ -82,6 +82,9 @@ pub fn bind_keys(cx: &mut App) {
 pub type SharedClient = Rc<OnceCell<Result<HttpClient, &'static str>>>;
 
 pub struct Workspace {
+    pub history: Option<(packet_services::history::History, String)>,
+    pub history_warning: Option<String>,
+    history_error: Option<&'static str>,
     auth_panel: auth::Panel,
     table: fields::Table,
     environment: Option<packet_core::Environment>,
@@ -264,6 +267,9 @@ impl Workspace {
         tab_scroll.scroll_to_item(active);
         url.focus_handle(cx).focus(window, cx);
         Self {
+            history: None,
+            history_warning: None,
+            history_error: None,
             auth_panel: auth::Panel::new(&request.fields.auth, window, cx),
             table: fields::Table::new(cx),
             environment: None,
@@ -727,6 +733,21 @@ impl Render for Workspace {
                         )
                     }),
             )
+            .when_some(self.history_error, |view, error| {
+                view.child(bar(34.).text_color(rgb(ERROR)).child(error))
+            })
+            .when_some(self.history_warning.clone(), |view, warning| {
+                view.child(
+                    bar(46.)
+                        .bg(rgb(0xfff2d9))
+                        .text_color(rgb(0x884400))
+                        .text_size(px(12.))
+                        .child(div().flex_1().min_w_0().child(warning))
+                        .child(button("verify").child("Verify target…").on_click(
+                            cx.listener(|view, _, window, cx| view.verify_history(window, cx)),
+                        )),
+                )
+            })
             .when_some(self.reference_error, |view, message| {
                 view.child(
                     bar(36.)

@@ -83,6 +83,50 @@ fn sensitive(name: &str) -> bool {
 }
 
 impl Response {
+    pub(crate) fn history_content(
+        &self,
+        header: Div,
+        request: bool,
+        control: impl Fn(&'static str, Command) -> Stateful<Div>,
+    ) -> Div {
+        let tools = bar(42.)
+            .px(px(8.))
+            .gap(px(2.))
+            .children(
+                [
+                    ("Body", Tab::Body),
+                    ("Headers", Tab::Headers),
+                    ("Cookies", Tab::Cookies),
+                ]
+                .into_iter()
+                .filter(|(_, tab)| !request || *tab != Tab::Cookies)
+                .map(|(name, tab)| {
+                    control(name, Command::Tab(tab))
+                        .child(name)
+                        .when(self.tab == tab, |b| {
+                            b.text_color(rgb(ACTIVE))
+                                .border_b_2()
+                                .border_color(rgb(FOCUS))
+                        })
+                }),
+            )
+            .child(div().flex_1())
+            .child(
+                control("find", Command::Find)
+                    .aria_label("Find")
+                    .child(icon('\u{ef7a}')),
+            )
+            .child(
+                control("copy", Command::Copy)
+                    .aria_label("Copy")
+                    .child(icon('\u{e14d}')),
+            );
+        pane()
+            .child(header)
+            .child(tools)
+            .child(code(&self.body, "History preview", true))
+            .child(metadata().child(self.reply.media_type.clone()))
+    }
     pub(crate) fn remask(&mut self, window: &mut Window, cx: &mut App) {
         if self.revealed {
             self.revealed = false;

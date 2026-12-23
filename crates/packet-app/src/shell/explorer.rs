@@ -281,7 +281,16 @@ impl Shell {
             .flex_col()
             .bg(rgb(CANVAS))
             .overflow_hidden()
-            .child(bar(44.).child(icon('\u{e2c8}')).child("Collections"))
+            .child(
+                bar(44.)
+                    .px(px(12.))
+                    .gap(px(6.))
+                    .child(icon('\u{e2c8}'))
+                    .child("Collections")
+                    .child(button("history").child("History").on_click(
+                        cx.listener(|shell, _, window, cx| shell.show_history(window, cx)),
+                    )),
+            )
             .child(
                 bar(52.).px(px(10.)).gap(px(4.)).child(filter).child(
                     button("create-item")
