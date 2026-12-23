@@ -83,7 +83,7 @@
         {
           "name": "Selection",
           "token": "--ds-accent-soft",
-          "usage": "Selected request and payload.",
+          "usage": "Active payload, palette selection and matching search text.",
           "foreground": "--ds-active"
         },
         {
@@ -350,7 +350,7 @@
     {
       "token": "--ds-radius-md",
       "name": "Medium",
-      "usage": "Tree selection and payload tabs"
+      "usage": "Payload tabs and compact controls"
     },
     {
       "token": "--ds-radius-lg",
@@ -388,7 +388,7 @@
   "requirements": {
     "colors": [
       "Aim for 4.5:1 text contrast on white and tinted rows. Use text for method, environment and outcome.",
-      "Pair selection with a fill or underline and keyboard focus with a separate 2 px teal ring and 2 px gap."
+      "Mark the selected request with a straight teal bar on its folder guide and a semibold label. Use square edges for selected search rows. Keep keyboard focus distinct with a 2 px teal ring and 2 px gap."
     ],
     "type": [
       "Keep code aligned to fixed cells and disable programming ligatures. Preserve literal whitespace when copying.",
@@ -406,6 +406,7 @@
     ],
     "screens": [
       "Request retains cursor and state per payload. Each environment response has independent tabs, scrolling and search.",
+      "In Vim mode, pair a text label with a block cursor for Normal, a thin caret for Insert and a square selection for Visual. Show shortcuts for the focused editor in the footer.",
       "Show pending, cancelled and failed targets independently. Preserve completed results when another target fails."
     ]
   }

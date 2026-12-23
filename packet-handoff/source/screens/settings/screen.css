@@ -25,6 +25,12 @@
   width: 126px;
   height: 32px;
 }
+[data-screen="settings"] .preferences .vim-option {
+  min-height: 56px;
+}
+[data-screen="settings"] .vim-option .fine {
+  margin-top: var(--ds-space-1);
+}
 [data-screen="settings"]
   .preferences
   .group-title:first-child

@@ -1,0 +1,56 @@
+[data-screen="jwt"] .packet .jwt-form {
+  flex: 1;
+  padding: var(--ds-space-5) var(--ds-space-6);
+  gap: var(--ds-space-4);
+}
+[data-screen="jwt"] .jwt-form .field {
+  gap: 6px;
+}
+[data-screen="jwt"] .jwt-form .claims {
+  flex: none;
+  padding: 10px 0;
+  line-height: 22px;
+  font-size: 13px;
+  border-radius: var(--ds-radius-lg);
+  border: 1px solid var(--ds-focus);
+  box-shadow: 0 0 0 3px var(--ds-accent-soft);
+}
+[data-screen="jwt"] .packet .jwt-form .claims > div {
+  padding-left: 48px;
+}
+[data-screen="jwt"]
+  .packet
+  .jwt-form
+  .claims
+  > div:not(:first-child, :last-child) {
+  padding-left: calc(48px + 2ch);
+}
+[data-screen="jwt"] .jwt-form .claims > div::before {
+  width: 30px;
+}
+[data-screen="jwt"] .claims ins {
+  position: absolute;
+  height: 18px;
+  top: 2px;
+  border-left: 2px solid var(--ds-focus);
+}
+[data-screen="jwt"] .jwt-form .expiry {
+  gap: 12px;
+  margin-top: 6px;
+}
+[data-screen="jwt"] .expiry .input {
+  width: 132px;
+  height: 30px;
+}
+[data-screen="jwt"] .jwt-form .output {
+  border-top: 1px solid var(--ds-border);
+  padding-top: 16px;
+  gap: 9px;
+}
+[data-screen="jwt"] .output .inset {
+  padding: 6px 10px 6px 12px;
+}
+[data-screen="jwt"] .jwt-form .positive {
+  color: var(--ds-success);
+  gap: 5px;
+}

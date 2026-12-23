@@ -200,3 +200,62 @@
   padding: var(--ds-space-3) var(--ds-space-4);
   color: var(--ds-text);
 }
+[data-design-project="packet"] .packet .transfer {
+  width: 704px;
+}
+[data-design-project="packet"] .transfer .formats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--ds-space-3);
+}
+[data-design-project="packet"] .transfer .formats button {
+  border: 1px solid var(--ds-outline);
+  border-radius: var(--ds-radius-lg);
+  height: 68px;
+  padding: 0 var(--ds-space-4);
+  justify-content: flex-start;
+  gap: var(--ds-space-3);
+  text-align: left;
+  font-weight: 600;
+  font-size: 14px;
+}
+[data-design-project="packet"] .transfer .formats .fine {
+  display: block;
+  margin-top: 2px;
+  font-weight: 450;
+}
+[data-design-project="packet"] .transfer .formats [aria-checked="true"] {
+  background: var(--ds-line);
+  border-color: var(--ds-focus);
+  color: var(--ds-active);
+}
+[data-design-project="packet"] .transfer .formats button::after {
+  content: "";
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  background: var(--ds-paper);
+  border: 1px solid var(--ds-outline);
+  border-radius: var(--ds-radius-pill);
+  margin-left: auto;
+}
+[data-design-project="packet"] .transfer .formats [aria-checked="true"]::after {
+  border: 5px solid var(--ds-focus);
+}
+[data-design-project="packet"] .transfer .notice {
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-3) var(--ds-space-4);
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-canvas);
+  color: var(--ds-text);
+  line-height: 20px;
+  align-items: flex-start;
+}
+[data-design-project="packet"] .transfer .notice > i {
+  margin-top: 1px;
+}
+[data-design-project="packet"] .transfer .summary-counts {
+  padding-left: var(--ds-space-3);
+  border-left: 1px solid var(--ds-outline);
+  margin-left: var(--ds-space-1);
+}

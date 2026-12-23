@@ -1,0 +1,62 @@
+[data-screen="search"] .dialog {
+  width: 818px;
+}
+[data-screen="search"] .dialog .titlebar {
+  border: 0;
+}
+[data-screen="search"] .packet .filters {
+  display: grid;
+  grid-template-columns: 1fr 176px 140px;
+  gap: 12px;
+  padding: 0 24px;
+}
+[data-screen="search"] .filters .input {
+  height: 38px;
+}
+[data-screen="search"] .filters .focused {
+  font-size: 15px;
+  padding-right: 6px;
+}
+[data-screen="search"] .summary-line {
+  margin: 16px 24px 6px;
+}
+[data-screen="search"] .matches {
+  padding: 0 12px 12px;
+}
+[data-screen="search"] .packet .matches button {
+  display: grid;
+  width: 100%;
+  text-align: left;
+  grid-template-columns: 56px minmax(0, 1fr) 222px 48px;
+  height: 58px;
+  padding: 0 12px;
+  border-radius: 0;
+}
+[data-screen="search"] .matches .result {
+  font-size: 14px;
+  font-weight: 550;
+}
+[data-screen="search"] .matches .mono {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--ds-muted);
+  font-weight: 420;
+}
+[data-screen="search"] .matches .location {
+  color: var(--ds-muted);
+  font-size: 12.5px;
+  font-weight: 450;
+}
+[data-screen="search"] .matches mark {
+  background: var(--ds-accent-soft);
+  color: var(--ds-active);
+}
+[data-screen="search"] .packet .matches .picked {
+  background: var(--ds-line);
+  box-shadow: inset 3px 0 var(--ds-focus);
+}
+[data-screen="search"] .dialog .row.bar {
+  height: 50px;
+  gap: 20px;
+}

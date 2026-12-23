@@ -9,15 +9,16 @@ The workspace starts at `empty` on first launch. Plus opens `create`; History op
 ## Keyboard and focus
 
 - ⌘K opens a searchable palette of collections, requests, environments and actions. ↑/↓ select; Enter opens; Escape dismisses. ⌘/ lists shortcuts. F6 and Shift+F6 cycle explorer, requests, address, request pane and response. Tab moves between controls in the current group. Use Enter or Space to activate buttons.
-- ⌘B toggles the explorer. With explorer focus, `/` filters, arrows move and expand folders, Enter opens a request, F2 renames, and Shift+F10 opens the row menu. History restores the request snapshot without resending. The plus menu creates a collection, folder or request. Keep delete separate and confirm collection removal.
+- ⌘B toggles the explorer. ⌘P or Search requests opens `search` across saved collections; `/` is a local alias in the explorer. Arrows move and expand folders, Enter opens a request, F2 renames, and Shift+F10 opens the row menu. The collection menu offers `import-collection` (⇧⌘I) and `export-collection`. History restores the request snapshot without resending. The plus menu creates a collection, folder or request. Keep delete separate and confirm collection removal.
 - ⌘N opens a request, ⌘W closes the active one, Ctrl+Tab cycles open requests, ⌘L selects the URL and ⌘S saves. Prompt to save dirty drafts on close. The split control toggles horizontal or stacked editors. The code action copies a redacted cURL command.
-- With a tab strip focused, use Left/Right to switch and Home/End for the limits. Option+1 through 9 selects a payload from anywhere in this view. In the code buffer, Tab indents; Escape moves focus to its tab strip. ⌘F searches the focused pane.
+- With a tab strip focused, use Left/Right to switch and Home/End for the limits. Option+1 through 9 selects a payload from anywhere in this view. In the default code buffer, Tab indents; Escape moves focus to its tab strip. ⌘F searches the focused pane.
+- For modal editing, enable Vim mode in `settings` → Keyboard or `palette`. See `vim` for the editor state, per-buffer shortcuts and Escape behavior. F6 always provides a way out of the editor.
 
 ## Building a request
 
 The method menu includes GET, POST, PUT, PATCH, DELETE, HEAD and OPTIONS. Params and Headers use editable, reorderable key/value rows with enable switches. Keep query edits and the URL in sync, including duplicate keys. The number on Headers counts enabled entries.
 
-Auth supports inheritance from collection, none, Bearer token, Basic and API key (header or query). Show only the fields needed for the chosen scheme. Mask credentials, keep secrets in the OS credential store, and detect conflicting manual Authorization headers. Never forward credentials on cross-origin redirects.
+Auth supports inheritance from collection, none, Bearer token, JWT (`jwt`), Basic and API key (header or query). Show only the fields needed for the chosen scheme. Mask credentials, keep secrets in the OS credential store, and detect conflicting manual Authorization headers. Never forward credentials on cross-origin redirects.
 
 The toolbar selector (⌘E) changes the single-send environment. The checked row tracks this choice. Each sidebar environment opens its variable editor; the plus adds an environment. Resolve `{{base_url}}` and other named variables against the selected environment. Identify missing variables and invalid URLs before sending. Keep secret values masked in UI, history, logs and copied commands.
 

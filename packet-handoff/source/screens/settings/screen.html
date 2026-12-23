@@ -40,9 +40,9 @@
         </nav>
         <div class="row filter">
           <button class="command">
-            <i aria-hidden="true" class="small">&#xef7a;</i>Filter requests<kbd
+            <i aria-hidden="true" class="small">&#xef7a;</i>Search requests<kbd
               class="push"
-              >/</kbd
+              >⌘ P</kbd
             >
           </button>
           <button class="icon" aria-label="New collection, folder or request">
@@ -50,10 +50,15 @@
           </button>
         </div>
         <div class="tree">
-          <button>
-            <i aria-hidden="true">&#xe5cf;</i
-            ><i aria-hidden="true">&#xe2c8;</i>Storefront API
-          </button>
+          <div class="row collection-row">
+            <button>
+              <i aria-hidden="true">&#xe5cf;</i
+              ><i aria-hidden="true">&#xe2c8;</i>Storefront API
+            </button>
+            <button class="icon" aria-label="Storefront API collection actions">
+              <i aria-hidden="true">&#xe5d3;</i>
+            </button>
+          </div>
           <div class="branch">
             <button>
               <i aria-hidden="true">&#xe5cc;</i
@@ -362,6 +367,20 @@
           <button class="link push">
             All shortcuts<i aria-hidden="true" class="small">&#xe5cc;</i>
           </button>
+        </div>
+        <div class="row preference vim-option">
+          <div>
+            Vim mode
+            <div class="fine">
+              Use Vim keys in request bodies and JWT payloads.
+            </div>
+          </div>
+          <button
+            class="switch push"
+            role="switch"
+            aria-checked="true"
+            aria-label="Vim mode"
+          ></button>
         </div>
         <div class="row preference">
           Send request<button

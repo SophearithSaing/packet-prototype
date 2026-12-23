@@ -1,0 +1,21 @@
+[data-screen="export-collection"] .transfer .collection {
+  height: 40px;
+}
+[data-screen="export-collection"] .encoding {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  padding: 3px;
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-surface);
+}
+[data-screen="export-collection"] .encoding [aria-checked="true"] {
+  background: var(--ds-paper);
+  box-shadow: var(--ds-shadow-sm);
+  font-weight: 600;
+  color: var(--ds-active);
+}
+[data-screen="export-collection"] .details {
+  display: grid;
+  gap: 8px;
+  color: var(--ds-text);
+}

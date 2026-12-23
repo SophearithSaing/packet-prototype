@@ -40,9 +40,9 @@
         </nav>
         <div class="row filter">
           <button class="command">
-            <i aria-hidden="true" class="small">&#xef7a;</i>Filter requests<kbd
+            <i aria-hidden="true" class="small">&#xef7a;</i>Search requests<kbd
               class="push"
-              >/</kbd
+              >⌘ P</kbd
             >
           </button>
           <button class="icon" aria-label="New collection, folder or request">
@@ -50,10 +50,15 @@
           </button>
         </div>
         <div class="tree">
-          <button>
-            <i aria-hidden="true">&#xe5cf;</i
-            ><i aria-hidden="true">&#xe2c8;</i>Storefront API
-          </button>
+          <div class="row collection-row">
+            <button>
+              <i aria-hidden="true">&#xe5cf;</i
+              ><i aria-hidden="true">&#xe2c8;</i>Storefront API
+            </button>
+            <button class="icon" aria-label="Storefront API collection actions">
+              <i aria-hidden="true">&#xe5d3;</i>
+            </button>
+          </div>
           <div class="branch">
             <button>
               <i aria-hidden="true">&#xe5cc;</i
@@ -371,7 +376,7 @@
           </div>
           <div>
             <div class="row variable-title">
-              <span class="label">Variables</span><span class="count">5</span
+              <span class="label">Variables</span><span class="count">6</span
               ><button class="push link">
                 <i aria-hidden="true">&#xe145;</i>Add variable
               </button>
@@ -406,6 +411,25 @@
                   >
                 </button>
                 <button class="icon" aria-label="Options for api_token">
+                  <i aria-hidden="true">&#xe5d3;</i>
+                </button>
+              </div>
+              <div>
+                <span class="mono">jwt_secret</span>
+                <span class="row">
+                  <span class="mono">••••••••••••••••</span>
+                  <button class="icon" aria-label="Reveal JWT secret">
+                    <i aria-hidden="true">&#xe8f4;</i>
+                  </button>
+                </span>
+                <button class="link">
+                  <i class="small" aria-hidden="true">&#xe899;</i>Secret<i
+                    class="small"
+                    aria-hidden="true"
+                    >&#xe5cf;</i
+                  >
+                </button>
+                <button class="icon" aria-label="Options for jwt_secret">
                   <i aria-hidden="true">&#xe5d3;</i>
                 </button>
               </div>

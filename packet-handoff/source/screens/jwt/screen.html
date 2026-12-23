@@ -1,0 +1,367 @@
+<div class="packet">
+  <header class="topbar">
+    <div class="row signature">
+      <img src="../../design-system/brand/mark.svg" alt="" />Packet
+      <span class="rule"></span>
+      <button class="icon" aria-label="Toggle sidebar">
+        <i aria-hidden="true" class="large">&#xe9e2;</i>
+      </button>
+    </div>
+    <button class="command">
+      <i aria-hidden="true">&#xef7a;</i>Search or run a command<kbd class="push"
+        >⌘ K</kbd
+      >
+    </button>
+    <div class="row utilities push">
+      <button><i aria-hidden="true">&#xeaac;</i>Cookies</button>
+      <button class="environment">
+        <span class="dot"></span>Development<i aria-hidden="true" class="small"
+          >&#xe5cf;</i
+        >
+      </button>
+      <span class="rule"></span>
+      <button class="icon" aria-label="Settings">
+        <i aria-hidden="true" class="large">&#xe8b8;</i>
+      </button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="pane explorer">
+      <nav class="tabs" aria-label="Browse requests">
+        <button class="chosen">
+          <i aria-hidden="true">&#xe2c8;</i>Collections
+        </button>
+        <button><i aria-hidden="true">&#xe8b3;</i>History</button>
+      </nav>
+      <div class="row filter">
+        <button class="command">
+          <i aria-hidden="true" class="small">&#xef7a;</i>Search requests<kbd
+            class="push"
+            >⌘ P</kbd
+          >
+        </button>
+        <button class="icon" aria-label="New collection, folder or request">
+          <i aria-hidden="true" class="large">&#xe145;</i>
+        </button>
+      </div>
+      <div class="tree">
+        <div class="row collection-row">
+          <button>
+            <i aria-hidden="true">&#xe5cf;</i
+            ><i aria-hidden="true">&#xe2c8;</i>Storefront API
+          </button>
+          <button class="icon" aria-label="Storefront API collection actions">
+            <i aria-hidden="true">&#xe5d3;</i>
+          </button>
+        </div>
+        <div class="branch">
+          <button>
+            <i aria-hidden="true">&#xe5cc;</i
+            ><i aria-hidden="true">&#xe2c7;</i>Auth
+          </button>
+          <button>
+            <i aria-hidden="true">&#xe5cc;</i
+            ><i aria-hidden="true">&#xe2c7;</i>Products
+          </button>
+          <button>
+            <i aria-hidden="true">&#xe5cf;</i
+            ><i aria-hidden="true">&#xe2c8;</i>Orders
+          </button>
+          <div class="requests">
+            <button><span class="method get">GET</span>List orders</button>
+            <button class="selected" aria-current="page">
+              <span class="method">POST</span>Preview order<i
+                class="push"
+                aria-hidden="true"
+                >&#xe5d3;</i
+              >
+            </button>
+            <button><span class="method">POST</span>Create order</button>
+            <button><span class="method get">GET</span>Get order</button>
+            <button><span class="method patch">PATCH</span>Update order</button>
+            <button><span class="method delete">DEL</span>Cancel order</button>
+          </div>
+          <button>
+            <i aria-hidden="true">&#xe5cc;</i
+            ><i aria-hidden="true">&#xe2c7;</i>Customers
+          </button>
+          <button>
+            <i aria-hidden="true">&#xe5cc;</i
+            ><i aria-hidden="true">&#xe2c7;</i>Webhooks
+          </button>
+        </div>
+        <button>
+          <i aria-hidden="true">&#xe5cc;</i
+          ><i aria-hidden="true">&#xe2c7;</i>Payments API
+        </button>
+        <button>
+          <i aria-hidden="true">&#xe5cc;</i
+          ><i aria-hidden="true">&#xe2c7;</i>Internal tools
+        </button>
+      </div>
+      <div class="environments">
+        <div class="row">
+          <i aria-hidden="true">&#xe53b;</i>Environments<button
+            class="icon push"
+            aria-label="Add environment"
+          >
+            <i aria-hidden="true">&#xe145;</i>
+          </button>
+        </div>
+        <button>
+          <span class="dot"></span>Development<i class="push" aria-hidden="true"
+            >&#xe668;</i
+          >
+        </button>
+        <button><span class="dot staging"></span>Staging</button>
+        <button><span class="dot production"></span>Production</button>
+      </div>
+    </aside>
+    <div class="pane" role="main">
+      <nav class="row open-tabs" aria-label="Open requests">
+        <button><span class="method get">GET</span>List orders</button>
+        <button class="current" aria-current="page">
+          <span class="method">POST</span>Preview order<i
+            class="small"
+            aria-hidden="true"
+            >&#xe5cd;</i
+          >
+        </button>
+        <button><span class="method get">GET</span>Get product</button>
+        <button class="icon" aria-label="New request">
+          <i aria-hidden="true" class="large">&#xe145;</i>
+        </button>
+        <button class="icon push" aria-label="Change pane layout">
+          <i aria-hidden="true">&#xe949;</i>
+        </button>
+        <button class="icon" aria-label="More request actions">
+          <i aria-hidden="true" class="large">&#xe5d3;</i>
+        </button>
+      </nav>
+      <div class="row address">
+        <div class="row endpoint">
+          <button class="method">POST<i aria-hidden="true">&#xe5cf;</i></button>
+          <span class="rule"></span>
+          <div class="mono">
+            <span class="variable">{{base_url}}</span>/v1/orders/preview
+          </div>
+          <button class="icon push" aria-label="Save request">
+            <i aria-hidden="true">&#xe161;</i>
+          </button>
+        </div>
+        <button class="action" aria-label="Send to multiple environments">
+          <i aria-hidden="true">&#xe53b;</i>Send to multiple…
+        </button>
+        <button class="action primary">
+          Send<kbd>⌘<i aria-hidden="true" class="small">&#xe31b;</i></kbd>
+        </button>
+      </div>
+      <div class="split">
+        <section class="pane" aria-label="Request">
+          <div class="row pane-head">
+            <div class="tabs">
+              <button>Params</button>
+              <button>Headers<span class="count">3</span></button>
+              <button class="chosen">
+                Auth<i aria-hidden="true" class="small">&#xe899;</i>
+              </button>
+              <button>Body</button>
+            </div>
+            <button class="icon push" aria-label="Generate code">
+              <i aria-hidden="true" class="large">&#xe86f;</i>
+            </button>
+          </div>
+          <div class="form jwt-form">
+            <div class="pair">
+              <div class="field">
+                <span class="label">Auth type</span>
+                <button class="input">
+                  <i aria-hidden="true">&#xe73c;</i>JWT<i
+                    class="small push"
+                    aria-hidden="true"
+                    >&#xe5cf;</i
+                  >
+                </button>
+              </div>
+              <div class="field">
+                <span class="label">Signing algorithm</span>
+                <button class="input mono">
+                  HS256<i class="small push" aria-hidden="true">&#xe5cf;</i>
+                </button>
+              </div>
+            </div>
+            <div class="field">
+              <div class="row">
+                <span class="label">Signing secret</span>
+                <button class="link push">
+                  Manage variables<i class="small" aria-hidden="true"
+                    >&#xe5cc;</i
+                  >
+                </button>
+              </div>
+              <div class="input">
+                <i class="small" aria-hidden="true">&#xe899;</i>
+                <span
+                  class="mono"
+                  role="textbox"
+                  aria-label="Signing secret or variable"
+                  >{{jwt_secret}}</span
+                >
+                <button class="icon push" aria-label="Choose a secret variable">
+                  <i aria-hidden="true">&#xead3;</i>
+                </button>
+              </div>
+              <div class="row fine">
+                <i aria-hidden="true" class="small positive">&#xf0be;</i
+                >Resolved from Development
+              </div>
+            </div>
+            <div class="field">
+              <div class="row">
+                <span class="label">JWT payload</span
+                ><span class="count">JSON</span>
+                <button class="push muted">
+                  <i aria-hidden="true" class="small">&#xead3;</i>Format
+                </button>
+              </div>
+              <div
+                class="editor claims"
+                role="textbox"
+                aria-multiline="true"
+                aria-label="JWT payload"
+              >
+                <div>{</div>
+                <div><b>"sub"</b>: <span>"{{customer_id}}"</span>,</div>
+                <div><b>"iss"</b>: <span>"storefront"</span>,</div>
+                <div><b>"aud"</b>: <span>"orders-api"</span>,</div>
+                <div>
+                  <b>"scope"</b>: <span>"orders:read<ins></ins>"</span>
+                </div>
+                <div>}</div>
+              </div>
+              <div class="row expiry">
+                <button role="checkbox" aria-checked="true">
+                  <span class="check on"
+                    ><i aria-hidden="true" class="small">&#xe668;</i></span
+                  >Add expiration
+                </button>
+                <button class="input">
+                  15 minutes<i class="small push" aria-hidden="true"
+                    >&#xe5cf;</i
+                  >
+                </button>
+                <span class="push fine">From time of signing</span>
+              </div>
+            </div>
+            <div class="field output">
+              <div class="row">
+                <span class="label">Generated token</span>
+                <span class="row positive fine push"
+                  ><i class="small" aria-hidden="true">&#xf0be;</i>Signed
+                  locally</span
+                >
+              </div>
+              <div class="row inset">
+                <span class="mono">Bearer ••••••••••••••••••••••••</span>
+                <button class="push icon" aria-label="Reveal generated token">
+                  <i aria-hidden="true">&#xe8f4;</i>
+                </button>
+                <button class="icon" aria-label="Copy generated token">
+                  <i aria-hidden="true">&#xe14d;</i>
+                </button>
+              </div>
+              <div class="fine">
+                Packet signs a fresh token for each send and adds it to the
+                Authorization header.
+              </div>
+            </div>
+          </div>
+          <div class="row metadata">
+            <i aria-hidden="true" class="small">&#xe899;</i>Applies to all
+            payloads
+            <span class="push">Signed per environment</span>
+          </div>
+        </section>
+        <section class="pane" aria-label="Response">
+          <div class="row pane-head">
+            <h2>Response</h2>
+            <span class="status">200 OK</span>
+            <span class="metrics row push"
+              >184 ms<span class="rule"></span>386 B</span
+            >
+            <button class="icon" aria-label="Expand response">
+              <i aria-hidden="true">&#xf1ce;</i>
+            </button>
+          </div>
+          <div class="row tools">
+            <div class="tabs">
+              <button class="chosen">Body</button>
+              <button>Headers<span class="count">8</span></button>
+              <button>Cookies<span class="count">1</span></button>
+            </div>
+            <button class="format push">
+              Pretty<i aria-hidden="true" class="small">&#xe5cf;</i>
+            </button>
+            <span class="rule"></span>
+            <button class="icon" aria-label="Find in response">
+              <i aria-hidden="true">&#xef7a;</i>
+            </button>
+            <button class="icon" aria-label="Copy response">
+              <i aria-hidden="true">&#xe14d;</i>
+            </button>
+          </div>
+          <div class="editor" aria-label="Formatted JSON response">
+            <div>{</div>
+            <div><b>"status"</b>: <span>"success"</span>,</div>
+            <div><b>"data"</b>: {</div>
+            <div>
+              <s class="indent"></s><b>"customer_id"</b>:
+              <span>"cus_4821"</span>,
+            </div>
+            <div>
+              <s class="indent"></s><b>"currency"</b>: <span>"USD"</span>,
+            </div>
+            <div><s class="indent"></s><b>"item_count"</b>: <em>3</em>,</div>
+            <div><s class="indent"></s><b>"subtotal"</b>: <em>150.00</em>,</div>
+            <div><s class="indent"></s><b>"discount"</b>: {</div>
+            <div>
+              <s class="indent"></s><s class="indent"></s><b>"code"</b>:
+              <span>"SAVE20"</span>,
+            </div>
+            <div>
+              <s class="indent"></s><s class="indent"></s><b>"amount"</b>:
+              <em>30.00</em>
+            </div>
+            <div><s class="indent"></s>},</div>
+            <div><s class="indent"></s><b>"shipping"</b>: <em>5.00</em>,</div>
+            <div><s class="indent"></s><b>"total"</b>: <em>125.00</em>,</div>
+            <div>
+              <s class="indent"></s><b>"available"</b>: <strong>true</strong>,
+            </div>
+            <div><s class="indent"></s><b>"delivery_days"</b>: <em>4</em></div>
+            <div>},</div>
+            <div><b>"warnings"</b>: []</div>
+            <div>}</div>
+          </div>
+          <div class="row metadata">
+            <span class="mono">application/json</span>
+            <button class="push">
+              <i aria-hidden="true" class="small">&#xe25b;</i>Wrap lines
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+  <footer class="row foot">
+    <button><i aria-hidden="true">&#xe312;</i>Shortcuts<kbd>⌘ /</kbd></button>
+    <span class="row push">New request<kbd>⌘ N</kbd></span>
+    <span class="row">Save request<kbd>⌘ S</kbd></span>
+    <span class="row"
+      >Send to multiple environments<kbd
+        >⇧ ⌘ <i class="small" aria-hidden="true">&#xe31b;</i></kbd
+      ></span
+    >
+  </footer>
+</div>

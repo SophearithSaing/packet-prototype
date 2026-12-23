@@ -60,11 +60,26 @@
       "notes": "source/screens/empty/notes.md"
     },
     {
+      "id": "vim",
+      "name": "Vim mode",
+      "group": "Editor states",
+      "status": "draft",
+      "image": "images/04-vim.png",
+      "width": 4320,
+      "height": 2700,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "source": "source/screens/vim/screen.html",
+      "notes": "source/screens/vim/notes.md"
+    },
+    {
       "id": "auth",
       "name": "Authentication",
       "group": "Editor states",
       "status": "draft",
-      "image": "images/04-auth.png",
+      "image": "images/05-auth.png",
       "width": 4320,
       "height": 2700,
       "viewport": {
@@ -79,7 +94,7 @@
       "name": "Parameters and headers",
       "group": "Editor states",
       "status": "draft",
-      "image": "images/05-fields.png",
+      "image": "images/06-fields.png",
       "width": 4320,
       "height": 2700,
       "viewport": {
@@ -90,11 +105,26 @@
       "notes": "source/screens/fields/notes.md"
     },
     {
+      "id": "jwt",
+      "name": "Generate JWT",
+      "group": "Editor states",
+      "status": "draft",
+      "image": "images/07-jwt.png",
+      "width": 4320,
+      "height": 2700,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "source": "source/screens/jwt/screen.html",
+      "notes": "source/screens/jwt/notes.md"
+    },
+    {
       "id": "history",
       "name": "Request history",
       "group": "Editor states",
       "status": "draft",
-      "image": "images/06-history.png",
+      "image": "images/08-history.png",
       "width": 4320,
       "height": 2700,
       "viewport": {
@@ -109,7 +139,7 @@
       "name": "Command palette",
       "group": "Overlays",
       "status": "draft",
-      "image": "images/07-palette.png",
+      "image": "images/09-palette.png",
       "width": 4320,
       "height": 2700,
       "viewport": {
@@ -124,7 +154,7 @@
       "name": "Environment picker",
       "group": "Overlays",
       "status": "draft",
-      "image": "images/08-targets.png",
+      "image": "images/10-targets.png",
       "width": 4320,
       "height": 2700,
       "viewport": {
@@ -135,11 +165,56 @@
       "notes": "source/screens/targets/notes.md"
     },
     {
+      "id": "search",
+      "name": "Search requests",
+      "group": "Overlays",
+      "status": "draft",
+      "image": "images/11-search.png",
+      "width": 4320,
+      "height": 2700,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "source": "source/screens/search/screen.html",
+      "notes": "source/screens/search/notes.md"
+    },
+    {
+      "id": "import-collection",
+      "name": "Import collection",
+      "group": "Overlays",
+      "status": "draft",
+      "image": "images/12-import-collection.png",
+      "width": 4320,
+      "height": 2700,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "source": "source/screens/import-collection/screen.html",
+      "notes": "source/screens/import-collection/notes.md"
+    },
+    {
+      "id": "export-collection",
+      "name": "Export collection",
+      "group": "Overlays",
+      "status": "draft",
+      "image": "images/13-export-collection.png",
+      "width": 4320,
+      "height": 2700,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "source": "source/screens/export-collection/screen.html",
+      "notes": "source/screens/export-collection/notes.md"
+    },
+    {
       "id": "environments",
       "name": "Environment manager",
       "group": "Overlays",
       "status": "draft",
-      "image": "images/09-environments.png",
+      "image": "images/14-environments.png",
       "width": 4320,
       "height": 2700,
       "viewport": {
@@ -154,7 +229,7 @@
       "name": "Cookie manager",
       "group": "Overlays",
       "status": "draft",
-      "image": "images/10-cookies.png",
+      "image": "images/15-cookies.png",
       "width": 4320,
       "height": 2700,
       "viewport": {
@@ -169,7 +244,7 @@
       "name": "Create request",
       "group": "Overlays",
       "status": "draft",
-      "image": "images/11-create.png",
+      "image": "images/16-create.png",
       "width": 4320,
       "height": 2700,
       "viewport": {
@@ -184,7 +259,7 @@
       "name": "Settings",
       "group": "Overlays",
       "status": "draft",
-      "image": "images/12-settings.png",
+      "image": "images/17-settings.png",
       "width": 4320,
       "height": 2700,
       "viewport": {

@@ -42,6 +42,19 @@
   border-radius: var(--ds-radius-md);
   font-size: 13.5px;
 }
+[data-design-project="packet"] .tree .collection-row {
+  gap: 0;
+}
+[data-design-project="packet"] .tree .collection-row .icon {
+  width: 34px;
+  padding: 0;
+  justify-content: center;
+}
+[data-design-project="packet"] .tree .collection-row .icon i {
+  width: 19px;
+  font-size: 19px;
+}
+[data-design-project="packet"] .tree .collection-row > button:first-child,
 [data-design-project="packet"] .tree > button {
   font-weight: 590;
   color: var(--ds-ink);
@@ -68,7 +81,7 @@
   border-left: 1px solid var(--ds-border);
 }
 [data-design-project="packet"] .requests::before {
-  left: 32px;
+  left: var(--ds-space-8);
 }
 [data-design-project="packet"] .branch > button {
   padding-left: 26px;
@@ -76,6 +89,7 @@
 [data-design-project="packet"] .requests button {
   position: relative;
   padding: 0 8px 0 47px;
+  border-radius: 0;
   font-weight: 450;
 }
 [data-design-project="packet"] .requests .method {
@@ -84,12 +98,16 @@
   font-size: 11.5px;
 }
 [data-design-project="packet"] .requests .selected {
-  background: var(--ds-accent-soft);
   color: var(--ds-active);
   font-weight: 600;
 }
-[data-design-project="packet"] .requests .selected i {
-  color: var(--ds-active);
+[data-design-project="packet"] .requests .selected::before {
+  content: "";
+  position: absolute;
+  inset-block: 5px;
+  left: calc(var(--ds-space-8) - 1px);
+  width: 3px;
+  background: var(--ds-focus);
 }
 [data-design-project="packet"] .environments {
   margin-top: auto;

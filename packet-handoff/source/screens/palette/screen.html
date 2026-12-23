@@ -40,9 +40,9 @@
         </nav>
         <div class="row filter">
           <button class="command">
-            <i aria-hidden="true" class="small">&#xef7a;</i>Filter requests<kbd
+            <i aria-hidden="true" class="small">&#xef7a;</i>Search requests<kbd
               class="push"
-              >/</kbd
+              >⌘ P</kbd
             >
           </button>
           <button class="icon" aria-label="New collection, folder or request">
@@ -50,10 +50,15 @@
           </button>
         </div>
         <div class="tree">
-          <button>
-            <i aria-hidden="true">&#xe5cf;</i
-            ><i aria-hidden="true">&#xe2c8;</i>Storefront API
-          </button>
+          <div class="row collection-row">
+            <button>
+              <i aria-hidden="true">&#xe5cf;</i
+              ><i aria-hidden="true">&#xe2c8;</i>Storefront API
+            </button>
+            <button class="icon" aria-label="Storefront API collection actions">
+              <i aria-hidden="true">&#xe5d3;</i>
+            </button>
+          </div>
           <div class="branch">
             <button>
               <i aria-hidden="true">&#xe5cc;</i
@@ -367,8 +372,30 @@
             >⌘ E</kbd
           >
         </button>
-        <button><i aria-hidden="true">&#xe429;</i>Manage environments…</button>
+        <button>
+          <i aria-hidden="true">&#xef7a;</i>Search requests…<kbd class="push"
+            >⌘ P</kbd
+          >
+        </button>
+        <button>
+          <i aria-hidden="true">&#xf090;</i>Import collection…<kbd class="push"
+            >⇧ ⌘ I</kbd
+          >
+        </button>
+        <button>
+          <i aria-hidden="true">&#xf09b;</i>Export collection…<span
+            class="muted"
+            >Storefront API</span
+          >
+        </button>
+        <button>
+          <i aria-hidden="true">&#xe429;</i>Manage environments…<kbd
+            class="push"
+            >⇧ ⌘ E</kbd
+          >
+        </button>
         <button><i aria-hidden="true">&#xeaac;</i>Manage cookies…</button>
+        <button><i aria-hidden="true">&#xe312;</i>Enable Vim mode</button>
         <div class="caption">Recent requests</div>
         <button>
           <span class="method get">GET</span>List orders<span class="push fine"

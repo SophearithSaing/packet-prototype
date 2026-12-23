@@ -7,3 +7,5 @@ Arrow keys move within the list and Space toggles a row. Tab reaches the payload
 Enable Send for two or three unique, valid destinations. Flag duplicate destinations, unresolved variables, invalid fields or missing credentials on their rows. Link to `environments` for repairs. Selecting an unsafe method or Production shows a warning with method and destination. Require explicit activation of the counted Send button after review. Cancel is the default; neither Enter on the list nor repeating the launch shortcut confirms.
 
 Freeze the selected case, launch one task per checked environment and show `responses`. Keep the single-send environment and editor unchanged.
+
+When the user selects `jwt` authentication, label the auth column JWT, check each environment's signing key and claims before enabling Send, and sign locally per destination. Keep tokens hidden in Preview requests.

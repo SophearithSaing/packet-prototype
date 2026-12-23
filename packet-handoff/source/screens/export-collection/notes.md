@@ -1,0 +1,9 @@
+# Export collection
+
+Open `export-collection` from the collection menu in `request` or the Export collection action in `palette`. Prefill the selected collection and list its saved requests. Prompt to save pending edits before including them. Arrow keys select a format; Tab moves between groups. Normalize the file suffix when changing format. Preview file shows the actual redacted text and any mapping issues.
+
+- OpenAPI offers 3.0 or 3.1 and YAML or JSON. Map folders to tags, requests to path/method operations, and payload tabs to named media-type examples within each operation. Use path parameters and documented placeholders for unresolved inputs. Include required response descriptions where response schemas are unknown. Do not infer schemas from private history. Require resolution of conflicting method/path operations before saving. Validate the generated document against the selected version.
+- Postman Collection v2.1 uses JSON. Hide OpenAPI-specific controls and suggest `.postman_collection.json`. Preserve the folder hierarchy. For requests with multiple payload tabs, offer one named request per tab or just the active tab. Show the resulting request count and explain that the tabs become separate requests.
+- Keep variable names as placeholders where supported. Exclude credential values, signing keys, signed tokens, stored cookies, history and environment values. Represent JWT as bearer auth without key material. Report unsupported settings and flag potential inline secrets for review. The export is a portable request description; it cannot capture all Packet metadata.
+
+⌘Enter or Export opens a native Save As dialog. Require confirmation before replacement. Validate filename and write permissions. Preserve selections on failure or cancel. After successful write return to `request` with the path and Reveal in folder. Escape dismisses. See `import-collection` for supported input formats.

@@ -31,7 +31,7 @@
     "design-system/fonts/Inter-OFL.txt",
     "design-system/fonts/JetBrainsMono-Variable.ttf",
     "design-system/fonts/JetBrains-Mono-LICENSE.txt",
-    "design-system/icons/symbols.ttf",
+    "design-system/icons/symbols-a3b740c3.ttf",
     "design-system/icons/LICENSE.txt"
   ],
   "screens": [
@@ -63,6 +63,15 @@
       "status": "draft"
     },
     {
+      "id": "vim",
+      "name": "Vim mode",
+      "group": "Editor states",
+      "entry": "screens/vim/screen.html",
+      "styles": ["screens/vim/screen.css"],
+      "notes": "screens/vim/notes.md",
+      "status": "draft"
+    },
+    {
       "id": "auth",
       "name": "Authentication",
       "group": "Editor states",
@@ -78,6 +87,15 @@
       "entry": "screens/fields/screen.html",
       "styles": ["screens/fields/screen.css"],
       "notes": "screens/fields/notes.md",
+      "status": "draft"
+    },
+    {
+      "id": "jwt",
+      "name": "Generate JWT",
+      "group": "Editor states",
+      "entry": "screens/jwt/screen.html",
+      "styles": ["screens/jwt/screen.css"],
+      "notes": "screens/jwt/notes.md",
       "status": "draft"
     },
     {
@@ -105,6 +123,33 @@
       "entry": "screens/targets/screen.html",
       "styles": ["screens/targets/screen.css"],
       "notes": "screens/targets/notes.md",
+      "status": "draft"
+    },
+    {
+      "id": "search",
+      "name": "Search requests",
+      "group": "Overlays",
+      "entry": "screens/search/screen.html",
+      "styles": ["screens/search/screen.css"],
+      "notes": "screens/search/notes.md",
+      "status": "draft"
+    },
+    {
+      "id": "import-collection",
+      "name": "Import collection",
+      "group": "Overlays",
+      "entry": "screens/import-collection/screen.html",
+      "styles": ["screens/import-collection/screen.css"],
+      "notes": "screens/import-collection/notes.md",
+      "status": "draft"
+    },
+    {
+      "id": "export-collection",
+      "name": "Export collection",
+      "group": "Overlays",
+      "entry": "screens/export-collection/screen.html",
+      "styles": ["screens/export-collection/screen.css"],
+      "notes": "screens/export-collection/notes.md",
       "status": "draft"
     },
     {

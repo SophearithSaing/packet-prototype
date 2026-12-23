@@ -1,0 +1,25 @@
+[data-screen="vim"] .editor .current-line {
+  background: var(--ds-line);
+}
+[data-screen="vim"] .packet .editor .current-line::before {
+  color: var(--ds-active);
+  font-weight: 700;
+}
+[data-screen="vim"] .editor .current-line .block-cursor {
+  background: var(--ds-active);
+  color: var(--ds-paper);
+}
+[data-screen="vim"] .metadata .mode {
+  background: var(--ds-active);
+  color: var(--ds-paper);
+  padding: 0 var(--ds-space-2);
+  font: 700 12px/22px var(--ds-font-mono);
+  letter-spacing: 0.04em;
+}
+[data-screen="vim"] .foot .vim-keys {
+  gap: var(--ds-space-1);
+}
+[data-screen="vim"] .vim-keys kbd {
+  font: 550 12px/1 var(--ds-font-mono);
+  color: var(--ds-text);
+}

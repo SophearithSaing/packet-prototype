@@ -8,7 +8,7 @@
   text-align: center;
   width: 324px;
 }
-[data-screen="empty"] .welcome img {
+[data-screen="empty"] .welcome > img {
   width: 54px;
   height: 54px;
 }

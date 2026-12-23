@@ -1,0 +1,16 @@
+[data-screen="import-collection"] .transfer .source-file {
+  gap: 12px;
+  padding: 10px 16px;
+}
+[data-screen="import-collection"] .transfer .folders > div {
+  grid-template-columns: 20px 1fr auto;
+  min-height: 38px;
+  gap: 8px;
+}
+[data-screen="import-collection"] .folders i {
+  color: var(--ds-muted);
+}
+[data-screen="import-collection"] .transfer .row.notice {
+  background: var(--ds-warning-soft);
+  color: var(--ds-warning);
+}
