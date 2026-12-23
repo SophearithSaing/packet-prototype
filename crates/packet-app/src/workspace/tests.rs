@@ -63,6 +63,43 @@ fn keyboard_send_rejects_remote_hosts_and_invalid_json(cx: &mut TestAppContext) 
 }
 
 #[gpui::test]
+fn unresolved_references_follow_the_environment_without_dispatch(cx: &mut TestAppContext) {
+    use packet_core::{Environment, Library, Value, Variable};
+    let (workspace, cx) = open_editor(cx, false);
+    cx.simulate_input("{{host}}/?q={{key}}");
+    cx.update(|_, cx| {
+        workspace.update(cx, |view, cx| {
+            assert!(view.reference_error.is_some());
+            let mut env = Environment::new("Local");
+            env.variables.push(Variable {
+                name: "host".into(),
+                value: Value::Text("http://localhost".into()),
+            });
+            let mut library = Library {
+                active_environment: Some(env.id),
+                environments: vec![env],
+                ..Default::default()
+            };
+            let jars = SharedJars::default();
+            view.configure(&Library::default(), &library, None, &jars, cx);
+            assert_eq!(
+                view.reference_error,
+                Some("Missing variable in this environment.")
+            );
+            let old = library.clone();
+            library.environments[0].variables.push(Variable {
+                name: "key".into(),
+                value: Value::Secret(Id::new_v4()),
+            });
+            view.configure(&old, &library, None, &jars, cx);
+            assert!(view.reference_error.is_none());
+            assert_eq!(view.next_run, 0);
+            assert!(view.client.get().is_none());
+        })
+    });
+}
+
+#[gpui::test]
 fn keyboard_can_add_rows_to_empty_sections(cx: &mut TestAppContext) {
     let (workspace, cx) = open_editor(cx, false);
     let add = |cx: &mut VisualTestContext, shortcut| {

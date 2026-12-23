@@ -308,6 +308,17 @@ pub struct Resolved {
     pub body: String,
 }
 
+fn walk_template(mut rest: &str, mut visit: impl FnMut(&str, &str) -> Check<()>) -> Check<&str> {
+    while let Some((prefix, tail)) = rest.split_once("{{") {
+        let (key, next) = tail
+            .split_once("}}")
+            .ok_or("Unclosed variable reference.")?;
+        visit(prefix, key.trim())?;
+        rest = next;
+    }
+    Ok(rest)
+}
+
 impl Target<'_> {
     fn variable(&self, key: &str) -> Check<&Value> {
         let env = self
@@ -327,13 +338,9 @@ impl Target<'_> {
 
     fn expand(&self, text: &str, allow_secret: bool) -> Check<(String, bool)> {
         let mut secret = false;
-        let mut rest = text;
         let mut result = String::new();
-        while let Some((part, tail)) = rest.split_once("{{") {
-            let (key, next) = tail
-                .split_once("}}")
-                .ok_or("Unclosed variable reference.")?;
-            let value = match self.variable(key.trim())? {
+        let rest = walk_template(text, |part, key| {
+            let value = match self.variable(key)? {
                 Value::Text(text) => text.clone(),
                 Value::Secret(id) if allow_secret => {
                     secret = true;
@@ -346,8 +353,8 @@ impl Target<'_> {
             }
             result.push_str(part);
             result.push_str(&value);
-            rest = next;
-        }
+            Ok(())
+        })?;
         result.push_str(rest);
         Ok((result, secret))
     }
@@ -369,21 +376,60 @@ impl Target<'_> {
         Ok(url)
     }
 
-    fn credential(&self, auth: &Auth) -> Check<String> {
+    /// Check the current editor buffers without accessing the credential store.
+    pub fn check_references(
+        &self,
+        address: &str,
+        fields: &Fields,
+        auth: &Auth,
+        body: &str,
+    ) -> Check<()> {
+        if !address.is_empty() {
+            self.destination(address)?;
+        }
+        let check = |text: &str| -> Check<()> {
+            walk_template(text, |_, key| match self.variable(key)? {
+                Value::Text(value) if value.is_empty() => Err("An environment variable is empty."),
+                _ => Ok(()),
+            })?;
+            Ok(())
+        };
+        for row in fields.params.iter().filter(|row| row.enabled) {
+            check(&row.name)?;
+            check(&row.value)?;
+        }
+        for row in fields.headers.iter().filter(|row| row.enabled) {
+            check(&row.value)?;
+        }
+        if auth.scheme == Scheme::Basic {
+            check(&auth.name)?;
+        }
+        if !matches!(auth.scheme, Scheme::Inherit | Scheme::None) {
+            self.credential_id(auth)?;
+        }
+        check(body)
+    }
+
+    fn credential_id(&self, auth: &Auth) -> Check<Id> {
         let scope = self.environment.map(|e| e.id);
         let missing = "Set a credential for this environment in Auth.";
-        let value = match &auth.credential {
-            Credential::Missing => return Err(missing),
+        match &auth.credential {
+            Credential::Missing => Err(missing),
             Credential::Variable(key) => match self.variable(key)? {
-                Value::Secret(id) => self.credentials.read(scope, *id)?,
-                Value::Text(_) => return Err("Choose a Secret variable for authentication."),
+                Value::Secret(id) => Ok(*id),
+                Value::Text(_) => Err("Choose a Secret variable for authentication."),
             },
-            Credential::Stored(map) => self
-                .credentials
-                .read(scope, *map.get(&scope.unwrap_or_default()).ok_or(missing)?)?,
-        };
+            Credential::Stored(map) => map.get(&scope.unwrap_or_default()).copied().ok_or(missing),
+        }
+    }
+
+    fn credential(&self, auth: &Auth) -> Check<String> {
+        let value = self.credentials.read(
+            self.environment.map(|env| env.id),
+            self.credential_id(auth)?,
+        )?;
         if value.trim().is_empty() {
-            Err(missing)
+            Err("Set a credential for this environment in Auth.")
         } else {
             Ok(value)
         }

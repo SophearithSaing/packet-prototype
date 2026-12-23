@@ -86,6 +86,7 @@ pub struct Workspace {
     table: fields::Table,
     environment: Option<packet_core::Environment>,
     target_pending: bool,
+    reference_error: Option<&'static str>,
     inherited: packet_core::Auth,
     jars: SharedJars,
     fields: packet_core::Fields,
@@ -205,6 +206,7 @@ impl Workspace {
         }
         self.environment = environment;
         self.inherited = inherited;
+        self.check_references(cx);
         cx.notify();
     }
 
@@ -262,6 +264,7 @@ impl Workspace {
             table: fields::Table::new(cx),
             environment: None,
             target_pending: false,
+            reference_error: None,
             inherited: packet_core::Auth::default(),
             jars: SharedJars::default(),
             fields,
@@ -304,7 +307,24 @@ impl Workspace {
 
     pub(super) fn edited(&mut self, cx: &mut Context<Self>) {
         self.revision += 1;
+        self.check_references(cx);
         cx.notify();
+    }
+
+    fn check_references(&mut self, cx: &App) {
+        if !self.demo
+            && let Some(case) = self.payloads.get(self.active)
+        {
+            self.reference_error = self
+                .target()
+                .check_references(
+                    &self.url.read(cx).value(),
+                    &self.fields,
+                    self.effective_auth(),
+                    &case.body.read(cx).value(),
+                )
+                .err();
+        }
     }
 
     fn method_menu(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
@@ -372,6 +392,7 @@ impl Workspace {
             self.active = index;
             self.tab_scroll.scroll_to_item(index);
             payload.body.focus_handle(cx).focus(window, cx);
+            self.check_references(cx);
             cx.notify();
         }
     }
@@ -680,6 +701,25 @@ impl Render for Workspace {
                         )
                     }),
             )
+            .when_some(self.reference_error, |view, message| {
+                view.child(
+                    bar(36.)
+                        .bg(rgb(0xffede9))
+                        .text_color(rgb(ERROR))
+                        .text_size(px(13.))
+                        .child(div().flex_1().truncate().child(message))
+                        .child(
+                            button("repair-variables")
+                                .child("Manage environments…")
+                                .on_click(|_, window, cx| {
+                                    window.dispatch_action(
+                                        Box::new(crate::shell::ManageEnvironments),
+                                        cx,
+                                    )
+                                }),
+                        ),
+                )
+            })
             .child(
                 div()
                     .flex_1()
