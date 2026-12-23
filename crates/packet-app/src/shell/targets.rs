@@ -615,7 +615,11 @@ impl Render for Panel {
             )
             .child(
                 primary("send-batch")
-                    .child(format!("Send {count} requests"))
+                    .child(if count == 1 {
+                        "Send 1 request".to_owned()
+                    } else {
+                        format!("Send {count} requests")
+                    })
                     .when(!ready, |button| {
                         button.opacity(0.4).cursor_default().tab_stop(false)
                     })

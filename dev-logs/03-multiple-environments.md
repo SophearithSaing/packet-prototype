@@ -1,6 +1,6 @@
 # 03 — Multiple environments
 
-Status: In progress
+Status: Completed
 
 **Problem:** Repeating a send could accidentally change production data.
 

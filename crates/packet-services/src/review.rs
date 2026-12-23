@@ -193,24 +193,29 @@ impl Review {
                 .as_ref()
                 .is_some_and(|p| p.resolved.query_credentials)
         });
-        let remote = rows.iter().any(|r| {
+        let requires_confirmation = rows.iter().any(|r| {
             r.prepared
                 .as_ref()
                 .is_some_and(|p| p.confirmation.is_some())
         });
-        if rows.is_empty() || !(production || remote || self.method.is_write()) {
+        if rows.is_empty() || !(production || requires_confirmation || self.method.is_write()) {
             return None;
         }
         let hosts = rows
             .iter()
             .map(|row| {
                 let dest = &row.destination;
-                format!(
-                    "{}{} ({})",
-                    if dest.production { "Production: " } else { "" },
-                    dest.name,
-                    dest.origin
-                )
+                let label = if dest.production && !dest.name.eq_ignore_ascii_case("production") {
+                    "Production: "
+                } else {
+                    ""
+                };
+                let origin = if dest.origin.is_empty() {
+                    "unresolved"
+                } else {
+                    &dest.origin
+                };
+                format!("{label}{} ({origin})", dest.name)
             })
             .collect::<Vec<_>>()
             .join(", ");
