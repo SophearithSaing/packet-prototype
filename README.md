@@ -3,18 +3,47 @@
 Packet is a keyboard-first desktop HTTP client in early development. See the
 [development plan](DEVELOPMENT_PLAN.md) and [milestone logs](dev-logs/).
 
-## Run
+## Build from source
 
-Use recent stable Rust (tested with 1.100.1) and a graphical desktop. On Ubuntu
-or Zorin, the standard build dependencies are:
+Use a recent stable version of [Rust](https://rustup.rs/) (tested with 1.100.1).
+Run the commands from the repository root, alongside `Cargo.toml`. Keep
+`packet-handoff/` in place because Packet embeds its assets at compile time.
+
+### Linux (Ubuntu or Zorin OS)
+
+Install the build dependencies:
 
 ```sh
 sudo apt install build-essential pkg-config libfontconfig-dev libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev
 ```
 
+Build the release executable and launch it from a graphical desktop:
+
 ```sh
-cargo run --locked
+cargo build --release --locked
+./target/release/packet
 ```
+
+### Windows (x64)
+
+Install [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/).
+Select **Desktop development with C++** and include the MSVC compiler and
+Windows SDK. Use the default x64 MSVC toolchain when installing Rust.
+
+Open PowerShell in the repository root, then build and launch Packet:
+
+```powershell
+cargo build --release --locked
+.\target\release\packet.exe
+```
+
+The Windows build has not yet been verified.
+
+### Development
+
+On either platform, use `cargo run --locked` to build and launch a debug build.
+
+## Use Packet
 
 Press Ctrl+N to create a named request. Use Ctrl+Tab to switch open requests.
 Ctrl+S saves the current request and its payloads. Ctrl+W closes a tab and
