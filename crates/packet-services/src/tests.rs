@@ -250,6 +250,42 @@ fn exchange(
 }
 
 #[test]
+fn connection_errors_distinguish_dns_and_tls_without_exposing_the_url() {
+    struct Offline;
+    impl reqwest::dns::Resolve for Offline {
+        fn resolve(&self, _: reqwest::dns::Name) -> reqwest::dns::Resolving {
+            Box::pin(async { Err("test-secret".into()) })
+        }
+    }
+    let mut client = HttpClient::new().unwrap();
+    client.http = Client::builder()
+        .no_proxy()
+        .dns_resolver(std::sync::Arc::new(Offline))
+        .build()
+        .unwrap();
+    let send = |url: &str| {
+        let prepared = prepare(url, Method::Get, "").unwrap();
+        block_on(client.send(prepared.authorize(true).unwrap()))
+            .err()
+            .unwrap()
+    };
+    let dns = send("https://example.invalid/?q=test-secret");
+    assert!(dns.contains("DNS") && !dns.contains("test-secret"));
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut buf = [0; 4096];
+        let count = stream.read(&mut buf).unwrap();
+        assert!(!String::from_utf8_lossy(&buf[..count]).contains("test-secret"));
+        stream.write_all(b"HTTP/1.1 200 OK\r\n\r\n").unwrap();
+    });
+    let tls = send(&format!("https://{address}/?q=test-secret"));
+    server.join().unwrap();
+    assert!(tls.contains("TLS") && !tls.contains("test-secret"), "{tls}");
+}
+
+#[test]
 fn preserve_http_errors_and_exact_request_bytes() {
     let response = exchange(
         "422 Unprocessable Entity",

@@ -185,11 +185,35 @@ impl HttpClient {
 }
 
 fn describe(error: reqwest::Error) -> &'static str {
+    use std::error::Error;
+
     // Never pass reqwest's error string to the UI: it can contain the full URL.
     if error.is_timeout() {
         "Request timed out after 30 seconds."
     } else if error.is_connect() {
-        "Could not connect. Check the host, DNS and TLS certificate."
+        let https = error.url().is_some_and(|url| url.scheme() == "https");
+        let mut cause = error.source();
+        while let Some(source) = cause {
+            // Hyper's DNS connector exposes its category through Display.
+            if source.to_string() == "dns error" {
+                return "DNS lookup failed. Check the host name.";
+            }
+            // hyper-rustls wraps the handshake's I/O error in io::Error::other.
+            if https
+                && let Some(io) = source.downcast_ref::<std::io::Error>()
+                && (io
+                    .get_ref()
+                    .is_some_and(|inner| inner.is::<std::io::Error>())
+                    || matches!(
+                        io.kind(),
+                        std::io::ErrorKind::InvalidData | std::io::ErrorKind::UnexpectedEof
+                    ))
+            {
+                return "TLS handshake failed. Check the certificate and HTTPS port.";
+            }
+            cause = source.source();
+        }
+        "Could not connect. Check the server and port."
     } else {
         "Could not read the HTTP response."
     }
