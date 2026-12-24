@@ -92,6 +92,45 @@ impl Collection {
         self.entries.iter().filter(|e| e.request().is_some())
     }
 
+    /// Include folder names so requests with identical names can be distinguished.
+    pub fn request_labels(&self) -> impl Iterator<Item = (Id, String)> + '_ {
+        let folders = self
+            .entries
+            .iter()
+            .filter(|e| e.kind == Kind::Folder)
+            .map(|e| (e.id, e))
+            .collect::<HashMap<_, _>>();
+        self.requests().map(move |entry| {
+            let mut path = vec![entry.name.as_str()];
+            let mut parent = entry.parent;
+            while let Some(folder) = parent.and_then(|id| folders.get(&id)) {
+                path.push(&folder.name);
+                parent = folder.parent;
+            }
+            path.reverse();
+            (
+                entry.id,
+                format!(
+                    "{}  {}",
+                    entry.request().unwrap().method.label(),
+                    path.join(" / ")
+                ),
+            )
+        })
+    }
+
+    /// Tab selection is navigation, so it can differ from the saved selection
+    /// even in an otherwise clean editor. Only use a case present on disk.
+    pub fn select_payload(&mut self, request: Id, selected: Id) {
+        if let Some(entry) = self.entries.iter_mut().find(|e| e.id == request)
+            && let Kind::Request(req) = &mut entry.kind
+            && req.selected != selected
+            && req.cases.iter().any(|case| case.id == selected)
+        {
+            Arc::make_mut(req).selected = selected;
+        }
+    }
+
     pub fn render(&self, target: Target, excluded: &HashSet<Id>) -> Check<Document> {
         let mut output = Document {
             text: "".into(),

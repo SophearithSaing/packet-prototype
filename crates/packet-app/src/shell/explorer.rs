@@ -358,6 +358,7 @@ impl Shell {
             };
             menu.when(collection, |m| {
                 m.menu("Import collection…", Box::new(ImportCollection))
+                    .menu("Export collection…", Box::new(ExportCollection))
             })
             .item(PopupMenuItem::new("Rename…").on_click(rename))
             .separator()

@@ -424,6 +424,10 @@ impl Workspace {
         &self.payloads[self.active].name
     }
 
+    pub(crate) fn payload_id(&self) -> Id {
+        self.payloads[self.active].id
+    }
+
     fn add(&mut self, duplicate: bool, window: &mut Window, cx: &mut Context<Self>) {
         if self.rename.is_some() {
             return;

@@ -2,6 +2,7 @@ mod cookies;
 mod create;
 mod environments;
 mod explorer;
+mod export;
 mod history;
 mod import;
 pub(crate) mod keys;
@@ -47,6 +48,7 @@ actions!(
         ShowPalette,
         SearchRequests,
         ImportCollection,
+        ExportCollection,
         ReviewTargets,
         SetCollectionAuth,
         NewCollection,
@@ -242,6 +244,7 @@ pub struct Shell {
     store: Option<Store>,
     phase: Phase,
     error: Option<&'static str>,
+    exported: Option<std::path::PathBuf>,
     prompting: bool,
     drafts: Vec<Draft>,
     active: usize,
@@ -283,6 +286,7 @@ impl Shell {
             phase: Phase::Ready,
             store: None,
             error: None,
+            exported: None,
             prompting: false,
             library: Library::default(),
             saved_recent: Vec::new(),
@@ -567,6 +571,7 @@ impl Render for Shell {
             .flex()
             .flex_col()
             .key_context("Packet")
+            .on_action(cx.listener(|s, _: &ExportCollection, w, cx| s.export_collection(w, cx)))
             .on_action(cx.listener(|s, _: &ImportCollection, w, cx| s.import_collection(w, cx)))
             .on_action(cx.listener(|s, _: &SearchRequests, w, cx| s.search_requests("", w, cx)))
             .on_action(cx.listener(|s, _: &ShowPalette, w, cx| s.palette(w, cx)))
@@ -729,6 +734,32 @@ impl Render for Shell {
                         )
                     }),
             )
+            .when_some(self.exported.clone(), |page, path| {
+                page.child(
+                    bar(40.)
+                        .text_color(rgb(ACTIVE))
+                        .child(
+                            div()
+                                .flex_1()
+                                .truncate()
+                                .child(format!("Exported to {}", path.display())),
+                        )
+                        .child(
+                            button("reveal-export")
+                                .child("Reveal in folder")
+                                .on_click(move |_, _, cx| cx.reveal_path(&path)),
+                        )
+                        .child(
+                            button("dismiss-export")
+                                .aria_label("Dismiss")
+                                .child(icon('\u{e5cd}'))
+                                .on_click(cx.listener(|s, _, _, cx| {
+                                    s.exported = None;
+                                    cx.notify();
+                                })),
+                        ),
+                )
+            })
             .when_some(self.error, |page, error| {
                 page.child(bar(40.).text_color(rgb(ERROR)).child(error))
             });

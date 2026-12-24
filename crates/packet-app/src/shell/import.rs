@@ -229,82 +229,78 @@ impl Import {
     }
 
     fn formats(&self, cx: &Context<Self>) -> Div {
-        let choices = [
-            (
-                Source::Postman,
-                '\u{f500}',
-                "Postman Collection",
-                "v2.1 · JSON",
-            ),
-            (
-                Source::OpenApi,
-                '\u{e86f}',
-                "OpenAPI",
-                "3.0 or 3.1 · JSON or YAML",
-            ),
-        ];
         div()
             .flex()
             .gap(px(12.))
-            .children(choices.map(|(source, glyph, title, description)| {
-                let selected = self.source == source;
-                button(title)
-                    .flex_1()
-                    .min_w_0()
-                    .h(px(68.))
-                    .px(px(16.))
-                    .gap(px(12.))
-                    .border_1()
-                    .border_color(rgb(BORDER))
-                    .rounded(px(6.))
-                    .tab_stop(selected)
-                    .when(selected, |b| {
-                        b.bg(rgb(0xeff8f6))
-                            .border_color(rgb(FOCUS))
-                            .text_color(rgb(ACTIVE))
-                    })
-                    .child(icon(glyph))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .flex()
-                            .flex_col()
-                            .gap(px(4.))
-                            .child(
-                                div()
-                                    .truncate()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child(title),
-                            )
-                            .child(
-                                div()
-                                    .truncate()
-                                    .text_color(rgb(MUTED))
-                                    .text_size(px(12.))
-                                    .child(description),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .rounded_full()
-                            .size(px(16.))
-                            .border_1()
-                            .border_color(rgb(BORDER))
-                            .bg(rgb(PAPER))
-                            .when(selected, |c| c.border_4().border_color(rgb(FOCUS))),
-                    )
-                    .on_click(cx.listener(move |s, _, w, cx| {
+            .children([Source::Postman, Source::OpenApi].map(|source| {
+                format_card(source, self.source == source).on_click(cx.listener(
+                    move |s, _, w, cx| {
                         if !s.saving && s.source != source {
                             s.clear();
                             s.source = source;
                             s.file_focus.focus(w, cx);
                             cx.notify();
                         }
-                    }))
+                    },
+                ))
             }))
     }
+}
 
+pub(super) fn format_card(source: Source, selected: bool) -> Stateful<Div> {
+    let (glyph, title, description) = match source {
+        Source::Postman => ('\u{f500}', "Postman Collection", "v2.1 · JSON"),
+        Source::OpenApi => ('\u{e86f}', "OpenAPI", "3.0 or 3.1 · JSON or YAML"),
+    };
+    button(title)
+        .flex_1()
+        .min_w_0()
+        .h(px(68.))
+        .px(px(16.))
+        .gap(px(12.))
+        .border_1()
+        .border_color(rgb(BORDER))
+        .rounded(px(6.))
+        .tab_stop(selected)
+        .when(selected, |b| {
+            b.bg(rgb(0xeff8f6))
+                .border_color(rgb(FOCUS))
+                .text_color(rgb(ACTIVE))
+        })
+        .child(icon(glyph))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap(px(4.))
+                .child(
+                    div()
+                        .truncate()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(title),
+                )
+                .child(
+                    div()
+                        .truncate()
+                        .text_color(rgb(MUTED))
+                        .text_size(px(12.))
+                        .child(description),
+                ),
+        )
+        .child(
+            div()
+                .rounded_full()
+                .size(px(16.))
+                .border_1()
+                .border_color(rgb(BORDER))
+                .bg(rgb(PAPER))
+                .when(selected, |c| c.border_4().border_color(rgb(FOCUS))),
+        )
+}
+
+impl Import {
     fn file_row(&self, cx: &Context<Self>) -> Stateful<Div> {
         let choose = Button::new("choose-file")
             .ghost()
@@ -512,7 +508,7 @@ impl Import {
     }
 }
 
-fn count(n: usize, noun: &str) -> String {
+pub(super) fn count(n: usize, noun: &str) -> String {
     format!("{n} {noun}{}", if n == 1 { "" } else { "s" })
 }
 

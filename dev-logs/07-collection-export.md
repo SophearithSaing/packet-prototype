@@ -9,3 +9,7 @@ Status: In progress
 **Problem:** Validation must work offline without consulting private workspace data.
 
 **Decision:** Generate files from saved templates only and validate OpenAPI output against bundled version-specific schemas with network and file resolution disabled.
+
+**Problem:** Exporting unsaved edits or replacing an existing file could lose work.
+
+**Decision:** Ask whether to save edits, require confirmation for replacement and keep the preview and selections available on cancellation or failure.

@@ -17,6 +17,7 @@ enum Choice {
     Shortcuts,
     Collection,
     Import,
+    Export,
     Folder,
     Explorer,
     Back,
@@ -204,6 +205,17 @@ impl Shell {
         add(Collection, "New collection…", &NewCollection, editor);
         add(Import, "Import collection…", &ImportCollection, editor);
         add(
+            Export,
+            "Export collection…",
+            &ExportCollection,
+            editor.or((!self
+                .library
+                .entries
+                .iter()
+                .any(|e| e.kind == Kind::Collection))
+            .then_some("Create a collection first")),
+        );
+        add(
             Folder,
             "New folder…",
             &NewFolder,
@@ -369,6 +381,7 @@ impl Shell {
             Settings | Shortcuts => self.settings(choice == Shortcuts, w, cx),
             Collection => self.form(Item::Collection, None, w, cx),
             Import => self.import_collection(w, cx),
+            Export => self.export_collection(w, cx),
             Folder => self.form(Item::Folder, None, w, cx),
             Explorer => self.toggle_explorer(w, cx),
             Back => self.leave_results(false, w, cx),

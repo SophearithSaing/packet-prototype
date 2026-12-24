@@ -106,6 +106,27 @@ fn roundtrip(target: Target) -> (serde_json::Value, Library) {
 }
 
 #[test]
+fn active_payload_uses_open_tab_when_it_is_saved() {
+    let (library, id) = sample();
+    let mut collection = Collection::new(&library, id).unwrap();
+    let add = &library.entries[3];
+    assert_eq!(
+        collection.request_labels().next().unwrap().1,
+        "POST  Orders / Items / Add"
+    );
+    collection.select_payload(add.id, add.request().unwrap().cases[0].id);
+    collection.select_payload(add.id, Id::new_v4());
+    let doc = collection
+        .render(Target::Postman { active_only: true }, &HashSet::new())
+        .unwrap();
+    assert!(doc.text.contains(r#"\"A\""#) && !doc.text.contains(r#"\"B\""#));
+    assert_eq!(
+        add.request().unwrap().selected,
+        add.request().unwrap().cases[1].id
+    );
+}
+
+#[test]
 fn postman_preserves_hierarchy_and_selects_payloads() {
     let (doc, lib) = roundtrip(POSTMAN);
     assert_eq!(
