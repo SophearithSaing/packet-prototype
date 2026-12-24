@@ -9,3 +9,7 @@ Status: In progress
 **Problem:** Finding a saved request in a collapsed folder requires knowing where it lives.
 
 **Decision:** Search saved names and redacted path templates across collections, with separate actions to open a request or reveal it in the explorer.
+
+**Problem:** Indexing full URLs could expose hosts, query values or credentials.
+
+**Decision:** Extract paths directly from saved templates and mask likely credentials before matching or displaying them.

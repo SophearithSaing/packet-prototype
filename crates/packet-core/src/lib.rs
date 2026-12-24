@@ -1,4 +1,5 @@
 //! Saved templates and navigation. Responses, tasks and editor state stay in memory.
+pub mod search;
 mod template;
 use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, sync::Arc};
