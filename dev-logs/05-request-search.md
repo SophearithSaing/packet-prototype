@@ -17,3 +17,7 @@ Status: In progress
 **Problem:** The shortcut for revealing a match normally sends the active request.
 
 **Decision:** Give search its own keyboard focus and handle Enter and the reveal shortcut inside the dialog.
+
+**Problem:** Revealing a different request can make it unclear which request is open.
+
+**Decision:** Keep the teal bar on the active request and move a separate focus ring to the revealed row.

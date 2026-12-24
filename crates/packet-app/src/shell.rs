@@ -749,7 +749,7 @@ impl Render for Shell {
                             .size(px(264.))
                             .fixed()
                             .size_range(px(192.)..px(420.))
-                            .child(self.sidebar(window, cx)),
+                            .child(self.sidebar(cx)),
                     )
                     .child(
                         resizable_panel()

@@ -121,6 +121,7 @@ pub(super) fn shortcuts(cx: &App) -> Vec<(String, String)> {
         [
             ("Filter history", "/"),
             ("Search requests in explorer", "/"),
+            ("Explorer row menu", "Shift F10"),
             ("Open history as new request", "Enter"),
             ("New environment", "Alt N"),
             ("Add environment variable", "Alt V"),
