@@ -3,6 +3,7 @@ mod create;
 mod environments;
 mod explorer;
 mod history;
+mod import;
 pub(crate) mod keys;
 mod palette;
 mod persistence;
@@ -45,6 +46,7 @@ actions!(
         ShowShortcuts,
         ShowPalette,
         SearchRequests,
+        ImportCollection,
         ReviewTargets,
         SetCollectionAuth,
         NewCollection,
@@ -63,6 +65,7 @@ pub fn bind_keys(cx: &mut App) {
     let pages = Some("Packet || Results || History");
     cx.bind_keys([
         KeyBinding::new(keys::SEARCH, SearchRequests, Some("Packet")),
+        KeyBinding::new(keys::IMPORT, ImportCollection, Some("Packet")),
         KeyBinding::new(
             if cfg!(target_os = "macos") {
                 "cmd-k"
@@ -370,6 +373,11 @@ impl Shell {
     }
 
     fn welcome(&self, cx: &Context<Self>) -> Div {
+        let saved = self
+            .library
+            .entries
+            .iter()
+            .any(|entry| entry.request().is_some());
         let recent = !self.library.recent.is_empty();
         div()
             .flex()
@@ -386,6 +394,8 @@ impl Shell {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(if recent {
                         "Recent requests"
+                    } else if saved {
+                        "Open a request"
                     } else {
                         "No requests yet"
                     }),
@@ -395,25 +405,34 @@ impl Shell {
                     .mt(px(6.))
                     .mb(px(24.))
                     .text_color(rgb(MUTED))
-                    .child(if recent {
+                    .child(if saved {
                         "Open a saved request or start a new one."
                     } else {
-                        "Create a request to get started."
+                        "Create a request or import a collection to get started."
                     }),
             )
             .children(
                 self.library
                     .recent
                     .iter()
-                    .take(5)
                     .filter_map(|&id| self.library.get(id))
+                    .chain(
+                        self.library
+                            .entries
+                            .iter()
+                            .filter(|e| !recent && e.request().is_some()),
+                    )
+                    .take(5)
                     .enumerate()
                     .map(|(index, entry)| {
                         let id = entry.id;
+                        let method = entry.request().unwrap().method.label();
                         button(("recent", index))
                             .w(px(320.))
                             .justify_start()
-                            .child(entry.request().unwrap().method.label())
+                            .when(!entry.name.starts_with(&format!("{method} ")), |row| {
+                                row.child(method)
+                            })
                             .child(div().truncate().child(entry.name.clone()))
                             .on_click(
                                 cx.listener(move |shell, _, window, cx| {
@@ -439,6 +458,14 @@ impl Shell {
                     .on_click(cx.listener(|shell, _, window, cx| {
                         shell.form(Item::Collection, None, window, cx)
                     })),
+            )
+            .child(
+                button("first-import")
+                    .mt(px(8.))
+                    .child(icon('\u{f090}'))
+                    .child("Import collection")
+                    .child(keys::hint(&ImportCollection, cx))
+                    .on_click(cx.listener(|s, _, w, cx| s.import_collection(w, cx))),
             )
     }
 
@@ -540,6 +567,7 @@ impl Render for Shell {
             .flex()
             .flex_col()
             .key_context("Packet")
+            .on_action(cx.listener(|s, _: &ImportCollection, w, cx| s.import_collection(w, cx)))
             .on_action(cx.listener(|s, _: &SearchRequests, w, cx| s.search_requests("", w, cx)))
             .on_action(cx.listener(|s, _: &ShowPalette, w, cx| s.palette(w, cx)))
             .on_action(cx.listener(|s, _: &ShowSettings, w, cx| s.settings(false, w, cx)))

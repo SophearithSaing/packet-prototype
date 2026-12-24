@@ -341,6 +341,7 @@ impl Shell {
             return;
         };
         let request = entry.request().is_some();
+        let collection = entry.kind == Kind::Collection;
         self.explorer.selected = Some(id);
         let focus = self.explorer.focus.clone();
         focus.focus(w, cx);
@@ -355,9 +356,12 @@ impl Shell {
                 menu.menu("New request…", Box::new(NewRequest))
                     .menu("New folder…", Box::new(NewFolder))
             };
-            menu.item(PopupMenuItem::new("Rename…").on_click(rename))
-                .separator()
-                .item(PopupMenuItem::new("Delete…").danger().on_click(delete))
+            menu.when(collection, |m| {
+                m.menu("Import collection…", Box::new(ImportCollection))
+            })
+            .item(PopupMenuItem::new("Rename…").on_click(rename))
+            .separator()
+            .item(PopupMenuItem::new("Delete…").danger().on_click(delete))
         });
         cx.subscribe(&menu, |s, menu, _: &DismissEvent, cx| {
             if s.explorer
@@ -566,6 +570,8 @@ impl Shell {
                                         .action(Box::new(NewFolder))
                                         .disabled(!has_collection),
                                 )
+                                .separator()
+                                .menu("Import collection…", Box::new(ImportCollection))
                         }),
                 ),
             )

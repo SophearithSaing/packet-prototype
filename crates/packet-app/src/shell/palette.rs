@@ -16,6 +16,7 @@ enum Choice {
     Settings,
     Shortcuts,
     Collection,
+    Import,
     Folder,
     Explorer,
     Back,
@@ -201,6 +202,7 @@ impl Shell {
         add(Settings, "Settings", &ShowSettings, None);
         add(Shortcuts, "All shortcuts", &ShowShortcuts, None);
         add(Collection, "New collection…", &NewCollection, editor);
+        add(Import, "Import collection…", &ImportCollection, editor);
         add(
             Folder,
             "New folder…",
@@ -366,6 +368,7 @@ impl Shell {
             History => self.show_history(w, cx),
             Settings | Shortcuts => self.settings(choice == Shortcuts, w, cx),
             Collection => self.form(Item::Collection, None, w, cx),
+            Import => self.import_collection(w, cx),
             Folder => self.form(Item::Folder, None, w, cx),
             Explorer => self.toggle_explorer(w, cx),
             Back => self.leave_results(false, w, cx),

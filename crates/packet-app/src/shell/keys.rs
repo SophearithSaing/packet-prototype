@@ -3,6 +3,11 @@ use crate::workspace::SendRequest;
 use gpui::{Action, Keystroke};
 use packet_core::Preferences;
 
+pub(super) const IMPORT: &str = if cfg!(target_os = "macos") {
+    "cmd-shift-i"
+} else {
+    "ctrl-shift-i"
+};
 pub(super) const SEARCH: &str = if cfg!(target_os = "macos") {
     "cmd-p"
 } else {

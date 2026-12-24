@@ -13,3 +13,7 @@ Status: In progress
 **Problem:** OpenAPI references can point to other files or remote hosts.
 
 **Decision:** Follow only bounded chains of local document pointers and warn about skipped references.
+
+**Problem:** A file can finish loading after the user has changed formats or cancelled.
+
+**Decision:** Let the dialog own the loading task and discard pending results when the selection changes or the dialog closes.
