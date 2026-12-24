@@ -13,3 +13,7 @@ Status: In progress
 **Problem:** Indexing full URLs could expose hosts, query values or credentials.
 
 **Decision:** Extract paths directly from saved templates and mask likely credentials before matching or displaying them.
+
+**Problem:** The shortcut for revealing a match normally sends the active request.
+
+**Decision:** Give search its own keyboard focus and handle Enter and the reveal shortcut inside the dialog.

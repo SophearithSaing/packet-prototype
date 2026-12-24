@@ -7,6 +7,7 @@ pub(crate) mod keys;
 mod palette;
 mod persistence;
 mod results;
+mod search;
 mod settings;
 mod targets;
 
@@ -43,6 +44,7 @@ actions!(
         ShowSettings,
         ShowShortcuts,
         ShowPalette,
+        SearchRequests,
         ReviewTargets,
         SetCollectionAuth,
         NewCollection,
@@ -60,6 +62,7 @@ actions!(
 pub fn bind_keys(cx: &mut App) {
     let pages = Some("Packet || Results || History");
     cx.bind_keys([
+        KeyBinding::new(keys::SEARCH, SearchRequests, Some("Packet")),
         KeyBinding::new(
             if cfg!(target_os = "macos") {
                 "cmd-k"
@@ -232,6 +235,7 @@ pub struct Shell {
     jars: packet_services::cookies::SharedJars,
     explorer: Explorer,
     library: Library,
+    saved_recent: Vec<Id>,
     store: Option<Store>,
     phase: Phase,
     error: Option<&'static str>,
@@ -278,6 +282,7 @@ impl Shell {
             error: None,
             prompting: false,
             library: Library::default(),
+            saved_recent: Vec::new(),
             drafts: Vec::new(),
             active: 0,
             tabs: ScrollHandle::new(),
@@ -326,6 +331,9 @@ impl Shell {
         }
         self.active = index;
         self.explorer.selected = Some(self.drafts[index].id);
+        if self.drafts[index].saved.is_some() {
+            self.library.remember(self.drafts[index].id);
+        }
         self.tabs.scroll_to_item(index);
         self.drafts[index]
             .editor
@@ -532,6 +540,7 @@ impl Render for Shell {
             .flex()
             .flex_col()
             .key_context("Packet")
+            .on_action(cx.listener(|s, _: &SearchRequests, w, cx| s.search_requests("", w, cx)))
             .on_action(cx.listener(|s, _: &ShowPalette, w, cx| s.palette(w, cx)))
             .on_action(cx.listener(|s, _: &ShowSettings, w, cx| s.settings(false, w, cx)))
             .on_action(cx.listener(|s, _: &ShowShortcuts, w, cx| s.settings(true, w, cx)))

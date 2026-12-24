@@ -3,6 +3,11 @@ use crate::workspace::SendRequest;
 use gpui::{Action, Keystroke};
 use packet_core::Preferences;
 
+pub(super) const SEARCH: &str = if cfg!(target_os = "macos") {
+    "cmd-p"
+} else {
+    "ctrl-p"
+};
 pub(crate) const SEND: &str = if cfg!(target_os = "macos") {
     "cmd-enter"
 } else {
@@ -114,7 +119,8 @@ pub(super) fn shortcuts(cx: &App) -> Vec<(String, String)> {
         .collect::<Vec<_>>();
     rows.extend(
         [
-            ("Filter history or collections", "/"),
+            ("Filter history", "/"),
+            ("Search requests in explorer", "/"),
             ("Open history as new request", "Enter"),
             ("New environment", "Alt N"),
             ("Add environment variable", "Alt V"),
@@ -164,15 +170,14 @@ pub(super) fn validate(prefs: &Preferences, cx: &App) -> Result<(), String> {
         {
             return Err("Use Ctrl (⌘ on Mac), optionally Shift, and a letter or number.".into());
         }
-        if matches!(stroke.key.as_str(), "q" | "w" | "t" | "r" | "p") && !m.shift {
+        if matches!(stroke.key.as_str(), "q" | "w" | "t" | "r") && !m.shift {
             return Err(format!(
                 "Reserved for {}.",
                 match stroke.key.as_str() {
                     "q" => "Quit",
                     "w" => "Close window",
                     "t" => "New tab",
-                    "r" => "Reload",
-                    _ => "Print",
+                    _ => "Reload",
                 }
             ));
         }

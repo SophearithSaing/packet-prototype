@@ -47,12 +47,15 @@ impl Shell {
                         .entries
                         .iter()
                         .any(|e| e.kind == Kind::Collection);
+                // Restoring tabs in strip order is not a sequence of user visits.
+                self.saved_recent.clone_from(&self.library.recent);
                 for id in self.library.tabs.clone() {
                     self.reopen(id, window, cx);
                 }
                 if let Some(id) = self.library.active {
                     self.reopen(id, window, cx);
                 }
+                self.library.recent.clone_from(&self.saved_recent);
             }
             Err(error) => self.phase = Phase::Failed(error),
         }
@@ -119,6 +122,7 @@ impl Shell {
                             editor.configure(&shell.library, &next, draft.parent, &shell.jars, cx)
                         });
                     }
+                    shell.saved_recent.clone_from(&next.recent);
                     shell.library = next;
                 }
                 done(shell, result, window, cx);
@@ -234,7 +238,8 @@ impl Shell {
         if let Some(id) = active.filter(|id| next.get(*id).is_some()) {
             next.remember(id);
         }
-        if !save && (next == self.library || self.error.is_some()) {
+        let unchanged = next.recent == self.saved_recent && next == self.library;
+        if !save && (unchanged || self.error.is_some()) {
             self.finish_close(close, window, cx);
             return;
         }
@@ -522,7 +527,7 @@ mod tests {
             assert!(page.client.get().is_none());
         });
         cx.simulate_keystrokes("left left");
-        cx.update(|_, cx| assert_eq!(shell.read(cx).rows(cx).len(), 3));
+        cx.update(|_, cx| assert_eq!(shell.read(cx).rows().len(), 3));
         cx.simulate_keystrokes("right down enter");
         cx.update(|_, cx| assert_eq!(shell.read(cx).drafts.len(), 1));
         cx.simulate_keystrokes(&key("e"));

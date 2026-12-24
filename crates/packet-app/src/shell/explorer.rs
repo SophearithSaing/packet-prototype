@@ -1,5 +1,4 @@
 use super::*;
-use gpui_component::input::{Escape, InputEvent};
 use std::collections::{HashMap, HashSet};
 
 pub(super) struct Explorer {
@@ -9,7 +8,6 @@ pub(super) struct Explorer {
     collapsed: HashSet<Id>,
     pub(super) focus: FocusHandle,
     scroll: ScrollHandle,
-    filter: Option<(Entity<InputState>, gpui::Subscription)>,
 }
 
 impl Explorer {
@@ -21,7 +19,6 @@ impl Explorer {
             collapsed: HashSet::new(),
             focus: cx.focus_handle(),
             scroll: ScrollHandle::new(),
-            filter: None,
         }
     }
 }
@@ -44,27 +41,20 @@ impl Shell {
 
     pub(super) fn reveal(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
         self.explorer.visible = true;
-        self.explorer.filter = None;
         self.explorer.selected = Some(id);
         let mut current = Some(id);
         while let Some(id) = current {
             self.explorer.collapsed.remove(&id);
             current = self.library.get(id).and_then(|e| e.parent);
         }
-        if let Some(index) = self.rows(cx).iter().position(|(entry, _)| entry.id == id) {
+        if let Some(index) = self.rows().iter().position(|(entry, _)| entry.id == id) {
             self.explorer.scroll.scroll_to_item(index);
         }
         self.explorer.focus.focus(window, cx);
         cx.notify();
     }
 
-    pub(super) fn rows(&self, cx: &App) -> Vec<(&Entry, usize)> {
-        let query = self
-            .explorer
-            .filter
-            .as_ref()
-            .map(|(input, _)| input.read(cx).value().trim().to_lowercase())
-            .unwrap_or_default();
+    pub(super) fn rows(&self) -> Vec<(&Entry, usize)> {
         let mut children = HashMap::new();
         for entry in self.library.entries.iter().rev() {
             children
@@ -80,29 +70,14 @@ impl Shell {
             .collect();
         let mut rows = Vec::new();
         while let Some((entry, depth)) = stack.pop() {
-            if query.is_empty() || entry.name.to_lowercase().contains(&query) {
-                rows.push((entry, depth));
-            }
-            if (!query.is_empty() || !self.explorer.collapsed.contains(&entry.id))
+            rows.push((entry, depth));
+            if !self.explorer.collapsed.contains(&entry.id)
                 && let Some(items) = children.remove(&Some(entry.id))
             {
                 stack.extend(items.into_iter().map(|e| (e, depth + 1)));
             }
         }
         rows
-    }
-
-    fn filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Filter requests"));
-        let changes = cx.subscribe(&input, |shell, _, event: &InputEvent, cx| {
-            if matches!(event, InputEvent::Change) {
-                shell.explorer.selected = shell.rows(cx).first().map(|(e, _)| e.id);
-                cx.notify();
-            }
-        });
-        input.update(cx, |field, cx| field.focus(window, cx));
-        self.explorer.filter = Some((input, changes));
-        cx.notify();
     }
 
     fn activate(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
@@ -192,12 +167,12 @@ impl Shell {
             return;
         }
         let key = event.keystroke.key.as_str();
-        if key == "/" {
-            self.filter(window, cx);
+        if key == "/" && event.keystroke.modifiers == Default::default() {
+            self.search_requests("", window, cx);
             cx.stop_propagation();
             return;
         }
-        let rows = self.rows(cx);
+        let rows = self.rows();
         if rows.is_empty() {
             return;
         }
@@ -244,37 +219,19 @@ impl Shell {
 
     pub(super) fn sidebar(&self, window: &Window, cx: &Context<Self>) -> Div {
         let focused = self.explorer.focus.is_focused(window);
-        let filter = if let Some((field, _)) = &self.explorer.filter {
-            div()
-                .flex_1()
-                .min_w_0()
-                .capture_action(cx.listener(|shell, _: &Escape, window, cx| {
-                    cx.stop_propagation();
-                    shell.explorer.filter = None;
-                    shell.explorer.focus.focus(window, cx);
-                    cx.notify();
-                }))
-                .capture_action(cx.listener(|shell, _: &Enter, window, cx| {
-                    cx.stop_propagation();
-                    shell.explorer.focus.focus(window, cx);
-                    if let Some(id) = shell.explorer.selected {
-                        shell.activate(id, window, cx);
-                    }
-                }))
-                .child(Input::new(field).aria_label("Filter requests"))
-        } else {
-            div().flex_1().min_w_0().child(
-                button("filter")
-                    .w_full()
-                    .justify_start()
-                    .bg(rgb(PAPER))
-                    .text_color(rgb(MUTED))
-                    .child(icon('\u{ef7a}'))
-                    .child("Filter requests")
-                    .child(div().ml_auto().child("/"))
-                    .on_click(cx.listener(|shell, _, window, cx| shell.filter(window, cx))),
-            )
-        };
+        let search = button("search-requests")
+            .flex_1()
+            .min_w_0()
+            .justify_start()
+            .border_1()
+            .border_color(rgb(BORDER))
+            .bg(rgb(PAPER))
+            .text_color(rgb(MUTED))
+            .aria_label("Search requests")
+            .child(icon('\u{e8b6}'))
+            .child(div().min_w_0().flex_1().truncate().child("Search requests"))
+            .child(palette::keycap(keys::hint(&SearchRequests, cx)))
+            .on_click(cx.listener(|shell, _, window, cx| shell.search_requests("", window, cx)));
         div()
             .size_full()
             .flex()
@@ -292,7 +249,7 @@ impl Shell {
                     )),
             )
             .child(
-                bar(52.).px(px(10.)).gap(px(4.)).child(filter).child(
+                bar(52.).px(px(10.)).gap(px(4.)).child(search).child(
                     button("create-item")
                         .aria_label("Create new")
                         .child(icon('\u{e145}'))
@@ -312,7 +269,7 @@ impl Shell {
                     .tab_stop(true)
                     .on_key_down(cx.listener(Self::tree_key))
                     .children(
-                        self.rows(cx)
+                        self.rows()
                             .into_iter()
                             .enumerate()
                             .map(|(i, (entry, depth))| {

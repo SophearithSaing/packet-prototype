@@ -9,6 +9,7 @@ enum Choice {
     New,
     Duplicate,
     Switch,
+    Search,
     Environments,
     Cookies,
     History,
@@ -179,6 +180,7 @@ impl Shell {
         );
         add(Duplicate, "Duplicate payload", &DuplicatePayload, request);
         add(Switch, "Switch environment…", &FocusEnvironment, editor);
+        add(Search, "Search requests…", &SearchRequests, editor);
         add(
             Environments,
             "Manage environments…",
@@ -328,7 +330,7 @@ impl Shell {
                 if row.group == "Suggested actions"
                     && (!matches!(
                         row.choice,
-                        Review | New | Duplicate | Switch | Environments | Cookies
+                        Review | New | Duplicate | Switch | Search | Environments | Cookies
                     ) || row.disabled.is_some())
                 {
                     row.group = "More actions";
@@ -379,12 +381,28 @@ impl Shell {
             Reveal(id) => self.reveal(id, w, cx),
             Inspect(id) => self.environments(Some(id), w, cx),
             Activate(id) => self.choose_environment(id, w, cx),
-            Switch => unreachable!("handled inside the palette"),
+            Switch | Search => unreachable!("handled inside the palette"),
         }
     }
 }
 
 impl Palette {
+    fn can_search(&self) -> bool {
+        !self.switch
+            && self
+                .items
+                .iter()
+                .any(|i| i.choice == Choice::Search && i.disabled.is_none())
+    }
+
+    fn search(&self, w: &mut Window, cx: &mut Context<Self>) {
+        let query = self.query.read(cx).value();
+        self.close(w, cx);
+        let _ = self
+            .shell
+            .update(cx, |s, cx| s.search_requests(&query, w, cx));
+    }
+
     fn matches(&self, cx: &App) -> Vec<&Suggestion> {
         let query = self.query.read(cx).value().to_lowercase();
         let words = query.split_whitespace().collect::<Vec<_>>();
@@ -426,6 +444,12 @@ impl Palette {
             return;
         }
         self.close(w, cx);
+        if choice == Choice::Search {
+            // This row matched the command's own name. The footer and
+            // Primary+P instead carry the user's request query across.
+            let _ = self.shell.update(cx, |s, cx| s.search_requests("", w, cx));
+            return;
+        }
         let _ = self.shell.update(cx, |s, cx| s.choose(choice, w, cx));
     }
     fn key(&mut self, key: &Keystroke, w: &mut Window, cx: &mut Context<Self>) {
@@ -448,6 +472,9 @@ impl Palette {
                 }
             }
             "/" if key.modifiers.secondary(cx) => self.invoke(Choice::Shortcuts, w, cx),
+            "p" if key.modifiers.secondary(cx) && !key.modifiers.shift && self.can_search() => {
+                self.search(w, cx);
+            }
             "enter" if self.query.focus_handle(cx).is_focused(w) => {
                 if let Some(item) = self.matches(cx).get(self.selected) {
                     if item.disabled.is_none() {
@@ -463,7 +490,7 @@ impl Palette {
     }
 }
 
-fn keycap(key: impl Into<SharedString>) -> Div {
+pub(super) fn keycap(key: impl Into<SharedString>) -> Div {
     div()
         .border_1()
         .border_color(rgb(BORDER))
@@ -620,6 +647,7 @@ impl Render for Palette {
                         let selected = self.selected == i;
                         let symbol = match choice {
                             Choice::Review => '\u{e53b}',
+                            Choice::Search => '\u{e8b6}',
                             Choice::New => '\u{e145}',
                             Choice::Duplicate => '\u{e14d}',
                             Choice::Cookies => '\u{eaac}',
@@ -699,6 +727,17 @@ impl Render for Palette {
                     .child("Navigate")
                     .child(keycap("Enter"))
                     .child("Select")
+                    .when(
+                        self.can_search() && !self.query.read(cx).value().is_empty(),
+                        |bar| {
+                            bar.child(
+                                button("search-requests")
+                                    .child(keycap(keys::hint(&SearchRequests, cx)))
+                                    .child("Search requests")
+                                    .on_click(cx.listener(|s, _, w, cx| s.search(w, cx))),
+                            )
+                        },
+                    )
                     .child(
                         button("shortcuts")
                             .ml_auto()
