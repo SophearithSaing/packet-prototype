@@ -53,8 +53,9 @@ except Ctrl+Tab. Closing an edited tab or window prompts you to save or discard.
 Use Ctrl+Shift+N to create a collection and Ctrl+Alt+N to add a folder.
 Ctrl+N defaults to the selected location. Requests created in a collection
 or folder are saved immediately; choose **Local draft** to keep edits in memory.
-Ctrl+B toggles the explorer. Use the arrow keys, Enter, `/` to filter,
-F2 to rename and Delete to remove a selection after confirmation.
+Ctrl+B toggles the explorer. Use the arrow keys to navigate and Enter to
+open a request or expand a folder. Right-click a row or press Shift+F10 for
+its menu. F2 renames the selection and Delete asks for confirmation.
 F6 and Shift+F6 move between groups. Escape in a request body focuses its
 payload tabs. Use Left/Right or Home/End in a tab strip and Enter to edit.
 
@@ -77,6 +78,18 @@ path or environment by name. Use Up/Down and Enter to select a result or Esc
 to return. Choosing an environment by name opens it for inspection. Choose
 **Switch environment** to change the active target. **Send to multiple
 environments** always opens review.
+
+Ctrl+P opens **Search requests**. Press it in the palette to carry over
+your query, or press `/` in the explorer. Start with recent requests or type
+a saved name or path, even inside a collapsed folder. Tab to the collection,
+method and sort controls. Use Up/Down to select a match. Enter opens its tab;
+Ctrl+Enter reveals it in the explorer while keeping the current editor open.
+Neither action sends a request. Esc returns to the previous control.
+
+Search uses saved names and redacted path templates. It skips hosts, query
+strings, headers, bodies and environment values. Packet masks likely tokens
+in paths, but arbitrary literals can still appear. Keep secrets out of names
+and URLs.
 
 Ctrl+Shift+H opens History. Press `/` to search by request, payload or URL,
 or use **Filter** to narrow by method, status and environment. Use Up/Down

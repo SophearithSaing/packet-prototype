@@ -1,6 +1,6 @@
 # 05 — Explorer and request search
 
-Status: In progress
+Status: Completed
 
 **Problem:** The updated handoff renamed the symbol font and broke compilation.
 
