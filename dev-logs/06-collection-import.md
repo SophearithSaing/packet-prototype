@@ -1,6 +1,6 @@
 # 06 — Collection import
 
-Status: In progress
+Status: Completed
 
 **Problem:** Imported files can contain scripts, credentials and unsupported requests.
 

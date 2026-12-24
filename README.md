@@ -71,6 +71,32 @@ confirmation even on loopback. Packet skips proxies and automatic retries.
 Redirects are off by default. The default timeout is 30 seconds and the response
 preview limit is 2 MiB. Cancelling cannot undo a server change.
 
+## Import a collection
+
+Press **Ctrl+Shift+I** (Command+Shift+I on macOS), or choose **Import
+collection** in the empty workspace, the explorer menu or the command palette.
+Choose or drop one local UTF-8 file up to 8 MiB. Packet detects the format
+from its contents:
+
+- **Postman Collection v2.1 JSON** keeps folders, enabled parameters and
+  headers, supported bodies and compatible auth references.
+- **OpenAPI 3.0 or 3.1 JSON/YAML** groups requests by their first tag and
+  creates payload tabs for named examples. Choose an absolute server URL
+  from the document or set `base_url` in your environment. Packet defaults
+  to `{{base_url}}` and skips server overrides and external references.
+
+Review the counts, skipped items and missing variables. Use Tab to move
+between controls and the arrow keys to switch formats. Enter a unique name,
+then press **Ctrl+Enter** (Command+Enter on macOS) to save and reveal the new
+collection. Esc cancels. Each import creates a separate collection, with a
+limit of 10,000 items and a 32 MiB conversion budget.
+
+Import runs locally without sending requests, fetching references or
+executing scripts. Packet skips source variable values and recognized
+credentials. Remove secrets from the file first: arbitrary literals in
+names, paths or payloads can still be saved as plain text. Check the
+destination, variables and Auth settings before sending an imported request.
+
 ## Navigate and inspect history
 
 Ctrl+K opens the command palette. Search for a command, request, collection
