@@ -13,3 +13,7 @@ Status: In progress
 **Problem:** Exporting unsaved edits or replacing an existing file could lose work.
 
 **Decision:** Ask whether to save edits, require confirmation for replacement and keep the preview and selections available on cancellation or failure.
+
+**Problem:** Embedded credentials can appear in ordinary text, nested examples or the suggested file name.
+
+**Decision:** Filter recognizable credentials before generating either format or suggesting a name, and ask users to review remaining literals.

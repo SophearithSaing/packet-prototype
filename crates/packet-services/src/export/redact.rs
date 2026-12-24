@@ -8,7 +8,16 @@ fn suspicious(value: &str) -> bool {
     if reference(value).is_some() {
         return false;
     }
+    let lower = value.to_ascii_lowercase();
     literal_secret(value)
+        || lower.contains("bearer ")
+        || lower.contains("authorization: basic ")
+        || lower.contains("private key-----")
+        || value.split("://").skip(1).any(|url| {
+            url.split(['/', '?', '#', ' '])
+                .next()
+                .is_some_and(|host| host.contains('@'))
+        })
         || value
             .split([' ', '\n', '\r', '\t', '"', '\'', ':', '=', ',', ';', '&'])
             .any(|part| {
@@ -21,7 +30,6 @@ fn suspicious(value: &str) -> bool {
                         }))
                     || (part.matches('.').count() == 2 && part.len() > 40)
             })
-        || value.to_ascii_lowercase().contains("private key-----")
 }
 
 fn assignment(value: &str) -> bool {
@@ -33,17 +41,35 @@ fn assignment(value: &str) -> bool {
     })
 }
 
+pub(super) fn unsafe_label(value: &str) -> bool {
+    suspicious(value) || assignment(value)
+}
+
 fn unsafe_text(value: &str) -> bool {
-    suspicious(value)
-        || assignment(value)
-        || value
-            .split(|c: char| !c.is_alphanumeric() && c != '_' && c != '-')
-            .any(|word| private(word) && !value.contains(&format!("{{{{{word}}}}}")))
+    let contains_private = |text: &str| {
+        text.split(|c: char| !c.is_alphanumeric() && c != '_' && c != '-')
+            .any(private)
+    };
+    if unsafe_label(value) {
+        return true;
+    }
+    // Ignore only the placeholder itself, even if the same key appears elsewhere.
+    let mut rest = value;
+    while let Some((prefix, tail)) = rest.split_once("{{") {
+        if contains_private(prefix) {
+            return true;
+        }
+        let Some((_, after)) = tail.split_once("}}") else {
+            return true;
+        };
+        rest = after;
+    }
+    contains_private(rest)
 }
 
 impl Document {
     pub(super) fn label(&mut self, text: &str) -> String {
-        if suspicious(text) || assignment(text) {
+        if unsafe_label(text) {
             self.warnings.insert(OMITTED);
             "Redacted".into()
         } else {
@@ -54,7 +80,7 @@ impl Document {
     fn scrub(&mut self, value: &mut Json) {
         match value {
             Json::Object(map) => map.retain(|name, value| {
-                if suspicious(name)
+                if unsafe_label(name)
                     || (private(name) && value.as_str().and_then(reference).is_none())
                 {
                     self.warnings.insert(OMITTED);
@@ -64,7 +90,7 @@ impl Document {
                 true
             }),
             Json::Array(values) => values.iter_mut().for_each(|v| self.scrub(v)),
-            Json::String(text) if suspicious(text) || assignment(text) => {
+            Json::String(text) if unsafe_label(text) => {
                 self.warnings.insert(OMITTED);
                 *value = Json::Null;
             }
@@ -73,10 +99,9 @@ impl Document {
     }
 
     fn keep(&mut self, name: &str, value: &str) -> bool {
-        if suspicious(name)
+        if unsafe_label(name)
             || name.to_ascii_lowercase().contains("cookie")
-            || suspicious(value)
-            || assignment(value)
+            || unsafe_label(value)
             || (private(name) && reference(value).is_none())
         {
             self.warnings.insert(OMITTED);
@@ -107,7 +132,11 @@ impl Document {
         } else {
             host
         };
-        if host.is_empty() || base.contains(['\r', '\n', '\\']) || literal_secret(host) {
+        if host.is_empty()
+            || base.contains(['\r', '\n', '\\'])
+            || (reference(host).is_none() && host.contains([' ', '%', '=']))
+            || host.split('.').any(literal_secret)
+        {
             return Err("Fix incomplete URLs or deselect those requests.");
         }
         let mut url = format!("{scheme}{host}");
@@ -121,10 +150,7 @@ impl Document {
                 continue;
             }
             if reference(part).is_none()
-                && (hide_next
-                    || suspicious(part)
-                    || assignment(part)
-                    || part.contains(['@', ';', '%']))
+                && (hide_next || unsafe_label(part) || part.contains(['@', ';', '%', '=']))
             {
                 url.push_str("{{redacted}}");
                 self.warnings.insert(OMITTED);
@@ -138,7 +164,9 @@ impl Document {
             auth.name = "{{username}}".into();
             self.warnings.insert(OMITTED);
         }
-        if matches!(auth.scheme, Scheme::HeaderKey | Scheme::QueryKey) && suspicious(&auth.name) {
+        if matches!(auth.scheme, Scheme::HeaderKey | Scheme::QueryKey)
+            && (unsafe_label(&auth.name) || auth.name.trim().is_empty())
+        {
             return Err("Review the API key name before export.");
         }
         req.fields.headers.retain(|field| {
@@ -159,11 +187,15 @@ impl Document {
             self.keep(&field.name, &field.value)
         });
         req.fields.params.retain(|field| {
+            if !field.enabled {
+                self.warnings.insert("Disabled fields are omitted.");
+                return false;
+            }
             if auth.scheme == Scheme::QueryKey && field.name == auth.name {
                 self.warnings.insert(OMITTED);
                 return false;
             }
-            field.enabled && self.keep(&field.name, &field.value)
+            self.keep(&field.name, &field.value)
         });
         req.url = req.fields.display_url(&url);
         for case in &mut req.cases {
@@ -192,7 +224,19 @@ impl Document {
                     case.body = case
                         .body
                         .lines()
-                        .filter(|l| l.split_once('=').is_some_and(|(k, v)| self.keep(k, v)))
+                        .filter(|l| {
+                            if l.is_empty() {
+                                return false;
+                            }
+                            if let Some((key, value)) = l.split_once('=')
+                                && !key.is_empty()
+                            {
+                                self.keep(key, value)
+                            } else {
+                                self.warnings.insert("Malformed form rows were omitted.");
+                                false
+                            }
+                        })
                         .collect::<Vec<_>>()
                         .join("\n");
                 }

@@ -3,7 +3,7 @@ use packet_core::{
     Scheme, Value, Variable,
 };
 use packet_services::{
-    export::{Collection, Destination, Target, Version, filename},
+    export::{Collection, Destination, Target, Version, filename, suggested_stem},
     import,
 };
 use std::collections::HashSet;
@@ -83,7 +83,15 @@ fn roundtrip(target: Target) -> (serde_json::Value, Library) {
         doc.text
     );
     assert!(!doc.warnings.is_empty());
-    for key in ["store", "auth_token", "account", "locale", "profile"] {
+    for key in [
+        "store",
+        "auth_token",
+        "account",
+        "locale",
+        "profile",
+        "username",
+        "password",
+    ] {
         assert!(doc.text.contains(&format!("{{{{{key}}}}}")), "{key}");
     }
     let dir = tempfile::tempdir().unwrap();
@@ -221,7 +229,24 @@ fn custom_auth_values_and_inline_keys_never_reach_the_preview() {
         .headers
         .push(Field::new("X-Store", "private-literal"));
     req.cases[0].body =
-        r#"{"signingKey":"private-key","value":"eyJprivate-token.fake.signature"}"#.into();
+        r#"{"signingKey":"private-key","value":"eyJprivate-token.fake.signature","nested":["use Bearer private-embedded","https://test:private-url@example.org"]}"#.into();
+    for (format, body) in [
+        (Format::Text, "{{password}} password private-text"),
+        (Format::Form, "signature=private-signature\norder={{order}}"),
+        (
+            Format::Multipart,
+            "session=private-session\nstore={{address}}",
+        ),
+    ] {
+        req.cases.push(Case {
+            id: Id::new_v4(),
+            name: format.label().into(),
+            format,
+            body: body.into(),
+        });
+    }
+    library.entries[0].name = "Store token=private-name".into();
+    assert_eq!(suggested_stem(&library.entries[0].name), "collection");
     library.upsert(Entry::new("Keys", Some(root), Kind::Request(req.into())));
     for target in [
         POSTMAN,
@@ -235,6 +260,7 @@ fn custom_auth_values_and_inline_keys_never_reach_the_preview() {
             .render(target, &HashSet::new())
             .unwrap();
         assert!(doc.text.contains("X-Store"));
+        assert!(doc.text.contains("{{order}}") && doc.text.contains("{{address}}"));
         assert!(!doc.text.contains("private-"));
     }
 }

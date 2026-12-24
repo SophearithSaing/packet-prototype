@@ -13,6 +13,9 @@ pub fn default_directory() -> PathBuf {
 }
 
 pub fn suggested_stem(name: &str) -> String {
+    if redact::unsafe_label(name) {
+        return "collection".into();
+    }
     let stem = name
         .split(|c: char| !c.is_alphanumeric())
         .filter(|s| !s.is_empty())

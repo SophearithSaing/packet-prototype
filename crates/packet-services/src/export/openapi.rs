@@ -79,8 +79,13 @@ fn security(auth: &Auth, schemes: &mut Json, operation: &mut Json) {
     };
     let name = format!("auth{}", schemes.as_object().unwrap().len() + 1);
     schemes[&name] = scheme;
-    schemes[&name]["description"] =
-        json!(format!("Supply {} in your environment.", credential(auth)));
+    let secret = credential(auth);
+    let inputs = if auth.scheme == Scheme::Basic {
+        format!("{} and {secret}", auth.name)
+    } else {
+        secret
+    };
+    schemes[&name]["description"] = json!(format!("Supply {inputs} in your environment."));
     operation["security"] = json!([{(name):[]}]);
 }
 
