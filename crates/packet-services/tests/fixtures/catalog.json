@@ -1,0 +1,16 @@
+{
+  "openapi":"3.0.3",
+  "info":{"title":"Catalog API","version":"1"},
+  "paths":{
+    "/products":{"get":{"summary":"List products","parameters":[
+      {"in":"header","name":"X-Catalog","example":"excluded-key"}
+    ]}},
+    "/products/{sku}":{"put":{"requestBody":{"content":{
+      "application/json":{"schema":{"$ref":"#/components/schemas/Product"}}
+    }}}}
+  },
+  "components":{
+    "securitySchemes":{"catalogAuth":{"type":"apiKey","in":"header","name":"X-Catalog"}},
+    "schemas":{"Product":{"type":"object","example":{"color":"blue"}}}
+  }
+}

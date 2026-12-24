@@ -9,3 +9,7 @@ Status: In progress
 **Problem:** A collection can refer to secrets from another environment.
 
 **Decision:** Keep variable references, discard source variable values and require target verification before sending imported requests.
+
+**Problem:** OpenAPI references can point to other files or remote hosts.
+
+**Decision:** Follow only bounded chains of local document pointers and warn about skipped references.

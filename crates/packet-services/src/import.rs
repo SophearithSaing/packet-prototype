@@ -1,4 +1,5 @@
 //! Local collection conversion. The preview owns only sanitized Packet templates.
+mod openapi;
 mod postman;
 
 use packet_core::{
@@ -20,6 +21,7 @@ const READ_ERROR: &str = "Could not read the local file. Check its permissions."
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Source {
     Postman,
+    OpenApi,
 }
 
 pub struct Preview {
@@ -29,6 +31,7 @@ pub struct Preview {
     pub folders: Vec<(String, usize)>,
     pub warnings: BTreeMap<&'static str, usize>,
     pub variables: BTreeSet<String>,
+    pub servers: Vec<String>,
     entries: Vec<Entry>,
 }
 
@@ -55,14 +58,28 @@ impl Preview {
         Ok(())
     }
 
-    pub fn prepare(&self, library: &Library, name: &str) -> Check<(Library, Id)> {
+    pub fn prepare(
+        &self,
+        library: &Library,
+        name: &str,
+        server: Option<usize>,
+    ) -> Check<(Library, Id)> {
         self.validate(library, name)?;
         let mut next = library.clone();
         let mut root = self.entries[0].clone();
         root.name = name.trim().into();
         let id = root.id;
         next.entries.push(root);
-        next.entries.extend_from_slice(&self.entries[1..]);
+        let base = server
+            .map(|i| self.servers.get(i).ok_or("Choose a valid server."))
+            .transpose()?;
+        for mut entry in self.entries[1..].iter().cloned() {
+            if let (Some(base), Kind::Request(request)) = (base, &mut entry.kind) {
+                let request = std::sync::Arc::make_mut(request);
+                request.url = request.url.replacen("{{base_url}}", base, 1);
+            }
+            next.entries.push(entry);
+        }
         next.validate()?;
         Ok((next, id))
     }
@@ -89,8 +106,35 @@ pub fn load(path: &Path) -> Result<Preview, String> {
 }
 
 fn parse(text: &str) -> Result<Preview, String> {
-    let doc: Json = serde_json::from_str(text)
-        .map_err(|e| format!("Invalid JSON at line {}, column {}.", e.line(), e.column()))?;
+    let json = text.trim_start().starts_with(['{', '[']);
+    let doc: Json = if json {
+        serde_json::from_str(text).or_else(|e| {
+            // YAML flow mappings may also begin with a brace. Postman is JSON only.
+            if let Ok(doc) = serde_saphyr::from_str::<Json>(text)
+                && doc.get("openapi").is_some()
+            {
+                return Ok(doc);
+            }
+            Err(format!(
+                "Invalid JSON at line {}, column {}.",
+                e.line(),
+                e.column()
+            ))
+        })?
+    } else {
+        serde_saphyr::from_str(text).map_err(|e| {
+            let (line, col) = e.location().map_or((1, 1), |l| (l.line(), l.column()));
+            format!("Invalid YAML at line {line}, column {col}.")
+        })?
+    };
+    if doc.get("openapi").is_some() {
+        let mut builder = Builder::new(Source::OpenApi, text.len(), string(&doc["info"]["title"]));
+        openapi::convert(&doc, &mut builder)?;
+        return Ok(builder.finish());
+    }
+    if !json {
+        return Err("Expected OpenAPI 3.0 or 3.1 at openapi. Postman files must use JSON.".into());
+    }
     let mut builder = Builder::new(Source::Postman, text.len(), string(&doc["info"]["name"]));
     postman::convert(&doc, &mut builder)?;
     Ok(builder.finish())
@@ -113,6 +157,44 @@ fn method(name: &str) -> Option<Method> {
 fn reference(value: &str) -> Option<&str> {
     let key = value.trim().strip_prefix("{{")?.strip_suffix("}}")?.trim();
     (!key.is_empty() && !key.contains(['{', '}', '\r', '\n'])).then_some(key)
+}
+
+fn valid_address(base: &str) -> bool {
+    if base.contains(['@', '\\', '\r', '\n', '?', '#']) {
+        return false;
+    }
+    let address = base
+        .strip_prefix("https://")
+        .or_else(|| base.strip_prefix("http://"));
+    if address.is_none() && !base.starts_with("{{") {
+        return false;
+    }
+    let mut parts = address.unwrap_or(base).split('/');
+    let host = parts.next().unwrap_or_default();
+    if host.is_empty() || host.contains(' ') || (address.is_none() && !host.contains("}}")) {
+        return false;
+    }
+    if !base.contains("{{") && url::Url::parse(base).is_err() {
+        return false;
+    }
+    let mut redact = false;
+    for part in parts {
+        if reference(part).is_none()
+            && !part.starts_with(':')
+            && (redact || literal_secret(part) || part.contains([';', '=']))
+        {
+            return false;
+        }
+        redact = private(part);
+    }
+    true
+}
+
+fn safe_text(text: &str) -> bool {
+    !text
+        .split(|c: char| !c.is_alphanumeric() && !matches!(c, '_' | '-'))
+        .any(|word| private(word) || literal_secret(word))
+        && !literal_secret(text)
 }
 
 fn private(name: &str) -> bool {
@@ -175,6 +257,7 @@ impl Builder {
                 folders: vec![],
                 warnings: BTreeMap::new(),
                 variables: BTreeSet::new(),
+                servers: vec![],
                 entries: vec![Entry::new(name, None, Kind::Collection)],
             },
             names: HashMap::new(),
@@ -245,7 +328,11 @@ impl Builder {
             self.warn(SKIPPED);
             return Ok(());
         }
-        self.track(&req.url);
+        if self.preview.source == Source::OpenApi {
+            self.track(req.url.trim_start_matches("{{base_url}}"));
+        } else {
+            self.track(&req.url);
+        }
         self.track(&auth.name);
         if let Credential::Variable(key) = &auth.credential {
             self.preview.variables.insert(key.clone());

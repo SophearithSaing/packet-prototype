@@ -205,37 +205,6 @@ fn address(url: &Json) -> Option<String> {
     Some(template)
 }
 
-pub(super) fn valid_address(base: &str) -> bool {
-    if base.contains(['@', '\\', '\r', '\n', '?', '#']) {
-        return false;
-    }
-    let address = base
-        .strip_prefix("https://")
-        .or_else(|| base.strip_prefix("http://"));
-    if address.is_none() && !base.starts_with("{{") {
-        return false;
-    }
-    let mut parts = address.unwrap_or(base).split('/');
-    let host = parts.next().unwrap_or_default();
-    if host.is_empty() || host.contains(' ') || (address.is_none() && !host.contains("}}")) {
-        return false;
-    }
-    if !base.contains("{{") && url::Url::parse(base).is_err() {
-        return false;
-    }
-    let mut redact = false;
-    for part in parts {
-        if reference(part).is_none()
-            && !part.starts_with(':')
-            && (redact || literal_secret(part) || part.contains([';', '=']))
-        {
-            return false;
-        }
-        redact = private(part);
-    }
-    true
-}
-
 fn body(body: &Json, case: &mut packet_core::Case, b: &mut Builder) {
     if body.is_null() || body["disabled"] == true {
         return;
@@ -283,11 +252,4 @@ fn body(body: &Json, case: &mut packet_core::Case, b: &mut Builder) {
         }
         _ => b.warn(BODY),
     }
-}
-
-pub(super) fn safe_text(text: &str) -> bool {
-    !text
-        .split(|c: char| !c.is_alphanumeric() && !matches!(c, '_' | '-'))
-        .any(|word| private(word) || literal_secret(word))
-        && !literal_secret(text)
 }

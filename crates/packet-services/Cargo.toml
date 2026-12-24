@@ -16,6 +16,7 @@ cookie = "0.18"
 tokio = { version = "1", features = ["rt-multi-thread", "time", "net"] }
 tokio-util = { version = "0.7", features = ["rt"] }
 url = "2"
+serde-saphyr = { version = "3.1.0", default-features = false, features = ["deserialize"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 keyring = { version = "3.6", features = ["async-secret-service", "async-io", "crypto-rust"] }
