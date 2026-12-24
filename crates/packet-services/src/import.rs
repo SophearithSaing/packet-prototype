@@ -154,7 +154,7 @@ fn method(name: &str) -> Option<Method> {
         .find(|m| m.label().eq_ignore_ascii_case(name))
 }
 
-fn reference(value: &str) -> Option<&str> {
+pub(crate) fn reference(value: &str) -> Option<&str> {
     let key = value.trim().strip_prefix("{{")?.strip_suffix("}}")?.trim();
     (!key.is_empty() && !key.contains(['{', '}', '\r', '\n'])).then_some(key)
 }
@@ -197,7 +197,7 @@ fn safe_text(text: &str) -> bool {
         && !literal_secret(text)
 }
 
-fn private(name: &str) -> bool {
+pub(crate) fn private(name: &str) -> bool {
     let key = name.to_ascii_lowercase().replace(['-', '_', ' '], "");
     sensitive(name)
         || matches!(
@@ -207,6 +207,9 @@ fn private(name: &str) -> bool {
         || [
             "credential",
             "privatekey",
+            "signingkey",
+            "encryptionkey",
+            "passphrase",
             "signature",
             "session",
             "accesskey",
@@ -217,7 +220,7 @@ fn private(name: &str) -> bool {
         .any(|k| key.contains(k))
 }
 
-fn literal_secret(value: &str) -> bool {
+pub(crate) fn literal_secret(value: &str) -> bool {
     let value = value.trim();
     [
         "bearer ",

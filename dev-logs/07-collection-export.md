@@ -1,7 +1,11 @@
 # 07 — Collection export
 
-Status: Planned
+Status: In progress
 
 **Problem:** Postman and OpenAPI represent named payloads differently.
 
 **Decision:** Preview the redacted file with separate Postman requests or named OpenAPI examples and explain any mapping losses.
+
+**Problem:** Validation must work offline without consulting private workspace data.
+
+**Decision:** Generate files from saved templates only and validate OpenAPI output against bundled version-specific schemas with network and file resolution disabled.
