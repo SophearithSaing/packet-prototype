@@ -3,7 +3,8 @@
   "info":{"title":"Catalog API","version":"1"},
   "paths":{
     "/products":{"get":{"summary":"List products","parameters":[
-      {"in":"header","name":"X-Catalog","example":"excluded-key"}
+      {"in":"header","name":"X-Catalog","example":"excluded-key"},
+      {"in":"query","name":"pin","schema":{"type":"string","format":"password","default":"excluded-pin"}}
     ]}},
     "/products/{sku}":{"put":{"requestBody":{"content":{
       "application/json":{"schema":{"$ref":"#/components/schemas/Product"}}
@@ -11,6 +12,13 @@
   },
   "components":{
     "securitySchemes":{"catalogAuth":{"type":"apiKey","in":"header","name":"X-Catalog"}},
-    "schemas":{"Product":{"type":"object","example":{"color":"blue"}}}
+    "schemas":{
+      "Access":{"type":"string","format":"password"},
+      "Product":{
+        "type":"object",
+        "properties":{"access":{"$ref":"#/components/schemas/Access"},"internal":{"writeOnly":true}},
+        "example":{"color":"blue","access":"excluded-access","internal":"excluded-internal"}
+      }
+    }
   }
 }

@@ -17,3 +17,7 @@ Status: In progress
 **Problem:** A file can finish loading after the user has changed formats or cancelled.
 
 **Decision:** Let the dialog own the loading task and discard pending results when the selection changes or the dialog closes.
+
+**Problem:** A field can have an ordinary name even when its schema marks it as confidential.
+
+**Decision:** Omit literal Postman secret fields and OpenAPI password and write-only values, including those described by local schema references.

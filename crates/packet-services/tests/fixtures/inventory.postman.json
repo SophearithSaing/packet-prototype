@@ -13,7 +13,7 @@
           "method":"PATCH",
           "url":{"raw":"{{base_url}}/stock/:id?key=excluded-key",
             "query":[{"key":"view","value":"all"},{"key":"view","value":"{{view}}"},{"key":"off","value":"excluded-disabled","disabled":true}]},
-          "header":[{"key":"Accept","value":"application/json"},{"key":"Cookie","value":"excluded-cookie"}],
+          "header":[{"key":"Accept","value":"application/json"},{"key":"Cookie","value":"excluded-cookie"},{"key":"X-Region","type":"secret","value":"excluded-region"}],
           "body":{"mode":"raw","raw":"{\"count\":5,\"owner\":{\"password\":\"excluded-password\"}}"}
         }},
         {"name":"Update","request":{

@@ -102,7 +102,7 @@ fn visit(group: &Json, parent: Id, inherited: &Auth, b: &mut Builder) -> Check<(
         };
         let mut req = Request::new(method, address);
         if url["query"].is_array() {
-            req.fields.params = fields(&url["query"]);
+            req.fields.params = fields(&url["query"], b);
         } else {
             req.fields.sync_url(&req.url);
         }
@@ -113,7 +113,7 @@ fn visit(group: &Json, parent: Id, inherited: &Auth, b: &mut Builder) -> Check<(
                 .map(|(k, v)| Field::new(k.trim(), v.trim()))
                 .collect()
         } else {
-            fields(&source["header"])
+            fields(&source["header"], b)
         };
         req.fields.auth = authentication(&source["auth"], inherited, b);
         req.fields.headers.retain(|row| {
@@ -137,10 +137,21 @@ fn visit(group: &Json, parent: Id, inherited: &Auth, b: &mut Builder) -> Check<(
     Ok(())
 }
 
-fn fields(rows: &Json) -> Vec<Field> {
+fn include_field(row: &Json, b: &mut Builder) -> bool {
+    if row["disabled"] == true || !row["key"].is_string() {
+        return false;
+    }
+    if row["type"] == "secret" && reference(string(&row["value"])).is_none() {
+        b.warn(CREDENTIALS);
+        return false;
+    }
+    true
+}
+
+fn fields(rows: &Json, b: &mut Builder) -> Vec<Field> {
     array(rows)
         .iter()
-        .filter(|row| row["disabled"] != true && row["key"].is_string())
+        .filter(|row| include_field(row, b))
         .map(|row| Field {
             equals: !row["value"].is_null(),
             ..Field::new(string(&row["key"]), string(&row["value"]))
@@ -236,7 +247,10 @@ fn body(body: &Json, case: &mut packet_core::Case, b: &mut Builder) {
                 Format::Multipart
             };
             let mut lines = vec![];
-            for row in array(&body[mode]).iter().filter(|r| r["disabled"] != true) {
+            for row in array(&body[mode]) {
+                if !include_field(row, b) {
+                    continue;
+                }
                 let (key, value) = (string(&row["key"]), string(&row["value"]));
                 if row["type"] == "file"
                     || key.is_empty()

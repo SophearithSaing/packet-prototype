@@ -148,11 +148,12 @@ pub(super) fn convert(doc: &Json, b: &mut Builder) -> Check<()> {
                 {
                     continue;
                 }
-                if keys.contains(&key.to_ascii_lowercase()) || private(key) {
+                let schema = resolve(doc, &p["schema"], b);
+                if keys.contains(&key.to_ascii_lowercase()) || private(key) || confidential(schema)
+                {
                     b.warn("Authentication parameters omitted");
                     continue;
                 }
-                let schema = resolve(doc, &p["schema"], b);
                 let value = [&p["example"], &schema["example"], &schema["default"]]
                     .into_iter()
                     .find(|v| v.is_string() || v.is_number() || v.is_boolean())
@@ -175,6 +176,37 @@ pub(super) fn convert(doc: &Json, b: &mut Builder) -> Check<()> {
         }
     }
     Ok(())
+}
+
+fn confidential(schema: &Json) -> bool {
+    schema["format"] == "password" || schema["writeOnly"] == true
+}
+
+// Follow the example's finite shape, even when the schema refers to itself.
+fn scrub_schema(doc: &Json, schema: &Json, data: &mut Json, b: &mut Builder) {
+    if confidential(schema) {
+        *data = Json::Null;
+        b.warn(CREDENTIALS);
+        return;
+    }
+    match data {
+        Json::Object(map) => map.retain(|key, item| {
+            let field = resolve(doc, &schema["properties"][key], b);
+            if confidential(field) {
+                b.warn(CREDENTIALS);
+                return false;
+            }
+            scrub_schema(doc, field, item, b);
+            true
+        }),
+        Json::Array(items) => {
+            let child = resolve(doc, &schema["items"], b);
+            for item in items {
+                scrub_schema(doc, child, item, b);
+            }
+        }
+        _ => {}
+    }
 }
 
 fn examples(doc: &Json, body: &Json, req: &mut Request, b: &mut Builder) -> Check<()> {
@@ -216,6 +248,7 @@ fn examples(doc: &Json, body: &Json, req: &mut Request, b: &mut Builder) -> Chec
                         .len(),
             )?;
             let mut data = value.clone();
+            scrub_schema(doc, schema, &mut data, b);
             b.scrub(&mut data);
             let body = match format {
                 Format::Json => data.to_string(),
