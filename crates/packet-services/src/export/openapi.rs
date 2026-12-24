@@ -68,6 +68,7 @@ fn security(auth: &Auth, schemes: &mut Json, operation: &mut Json) {
         Scheme::None | Scheme::Inherit => return,
         Scheme::Basic => json!({"type":"http","scheme":"basic"}),
         Scheme::Bearer => json!({"type":"http","scheme":"bearer"}),
+        Scheme::Jwt => unreachable!("JWT is converted before export"),
         Scheme::HeaderKey | Scheme::QueryKey => {
             let location = if auth.scheme == Scheme::HeaderKey {
                 "header"

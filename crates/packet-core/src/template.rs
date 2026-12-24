@@ -3,6 +3,9 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use http::header::{HeaderName, HeaderValue};
 use url::{Url, form_urlencoded};
 
+mod jwt;
+pub use jwt::{Jwt, JwtAlgorithm, JwtSigner};
+
 pub type Check<T> = Result<T, &'static str>;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -98,6 +101,7 @@ pub enum Scheme {
     Basic,
     HeaderKey,
     QueryKey,
+    Jwt,
 }
 
 impl Scheme {
@@ -109,6 +113,7 @@ impl Scheme {
             Self::Basic => "Basic",
             Self::HeaderKey => "API key · Header",
             Self::QueryKey => "API key · Query",
+            Self::Jwt => "JWT",
         }
     }
 }
@@ -118,12 +123,14 @@ pub struct Auth {
     pub scheme: Scheme,
     pub name: String,
     pub credential: Credential,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jwt: Option<Jwt>,
 }
 
 impl Auth {
     pub fn header(&self) -> Option<&str> {
         match self.scheme {
-            Scheme::Bearer | Scheme::Basic => Some("Authorization"),
+            Scheme::Bearer | Scheme::Basic | Scheme::Jwt => Some("Authorization"),
             Scheme::HeaderKey => Some(&self.name),
             _ => None,
         }
@@ -415,6 +422,9 @@ impl Target<'_> {
         if !matches!(auth.scheme, Scheme::Inherit | Scheme::None) {
             self.credential_id(auth)?;
         }
+        if auth.scheme == Scheme::Jwt {
+            self.jwt_claims(auth)?;
+        }
         check(body)
     }
 
@@ -444,6 +454,19 @@ impl Target<'_> {
     }
 
     pub fn resolve(&self, request: &Request, inherited: &Auth) -> Check<Resolved> {
+        let (mut resolved, signer) = self.prepare(request, inherited)?;
+        if let Some(signer) = signer {
+            resolved.headers.push(signer.header()?);
+        }
+        Ok(resolved)
+    }
+
+    /// Freeze the validated inputs, leaving time-based signing until confirmation.
+    pub fn prepare(
+        &self,
+        request: &Request,
+        inherited: &Auth,
+    ) -> Check<(Resolved, Option<JwtSigner>)> {
         let mut url = self.destination(&request.url)?;
         let mut fields = request.fields.clone();
         fields.sync_url(&request.url);
@@ -510,7 +533,10 @@ impl Target<'_> {
         if !content && !body.is_empty() {
             headers.push((http::header::CONTENT_TYPE, header_value(&content_type)?));
         }
-        if let Some(name) = auth.header() {
+        let mut signer = None;
+        if auth.scheme == Scheme::Jwt {
+            signer = Some(self.jwt_signer(auth)?);
+        } else if let Some(name) = auth.header() {
             let name = header_name(name)?;
             if name == "content-type" {
                 return Err("Choose a different API key header.");
@@ -535,12 +561,15 @@ impl Target<'_> {
             url.query_pairs_mut()
                 .append_pair(&auth.name, &self.credential(auth)?);
         }
-        Ok(Resolved {
-            url,
-            query_credentials,
-            headers,
-            body,
-        })
+        Ok((
+            Resolved {
+                url,
+                query_credentials,
+                headers,
+                body,
+            },
+            signer,
+        ))
     }
 
     fn body(&self, case: &Case, boundary: &str) -> Check<(String, String)> {
@@ -665,6 +694,11 @@ impl Environment {
         }
         if auth.scheme == Scheme::Basic {
             record(&auth.name)?;
+        }
+        if auth.scheme == Scheme::Jwt
+            && let Some(jwt) = &auth.jwt
+        {
+            record(&jwt.claims)?;
         }
         if let Some(name) = auth.header() {
             headers.push((name.into(), "REDACTED".into()));
@@ -816,6 +850,7 @@ mod tests {
             name: "user".into(),
             scheme: Scheme::Basic,
             credential: Credential::Stored([(env.id, Id::new_v4())].into()),
+            ..Default::default()
         };
         let basic = target.resolve(&request, &auth).unwrap();
         assert_eq!(

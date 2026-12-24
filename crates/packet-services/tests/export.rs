@@ -60,6 +60,7 @@ fn sample() -> (Library, Id) {
         scheme: Scheme::Basic,
         name: "private-username".into(),
         credential: Credential::Stored([(Id::nil(), Id::nil())].into()),
+        ..Default::default()
     };
     let second = Entry::new("List", Some(id), Kind::Request(req.into()));
     library.entries = vec![
@@ -224,6 +225,7 @@ fn custom_auth_values_and_inline_keys_never_reach_the_preview() {
         scheme: Scheme::HeaderKey,
         name: "X-Store".into(),
         credential: Credential::Missing,
+        ..Default::default()
     };
     req.fields
         .headers

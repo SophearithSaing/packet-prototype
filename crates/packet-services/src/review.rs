@@ -411,6 +411,7 @@ mod tests {
             scheme: Scheme::QueryKey,
             name: "key".into(),
             credential: Credential::Variable("token".into()),
+            ..Default::default()
         };
         let jars = SharedJars::default();
         let url = "http://localhost:8000/".parse().unwrap();

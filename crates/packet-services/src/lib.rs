@@ -4,6 +4,8 @@ pub mod credentials;
 pub mod export;
 pub mod history;
 pub mod import;
+#[cfg(test)]
+mod jwt_tests;
 pub mod review;
 pub mod storage;
 use std::{
@@ -26,6 +28,7 @@ pub struct HttpClient {
 }
 
 pub struct Prepared {
+    signer: Option<packet_core::JwtSigner>,
     timeout: Duration,
     redirects: bool,
     local_exception: bool,
@@ -119,7 +122,7 @@ impl Prepared {
         if url.scheme() != "https" && !local {
             return Err("Use HTTPS outside localhost and loopback addresses.");
         }
-        let resolved = target.resolve(request, inherited)?;
+        let (resolved, signer) = target.prepare(request, inherited)?;
         let method = request.method;
         let production = target.environment.is_some_and(|env| env.production);
         let write = method.is_write();
@@ -143,6 +146,7 @@ impl Prepared {
             && resolved.body.is_empty()
             && !query_key
             && resolved.headers.is_empty()
+            && signer.is_none()
             && cookies.as_ref().is_none_or(String::is_empty)
             && !local_exception;
         let mut confirmation = (!local || (production && write) || query_key || local_exception)
@@ -166,6 +170,7 @@ impl Prepared {
                 .push_str(" TLS verification is off for this local origin.");
         }
         Ok(Self {
+            signer,
             timeout: Duration::from_secs(network.timeout.into()),
             redirects,
             local_exception,
@@ -191,9 +196,12 @@ impl Prepared {
         Ok(())
     }
 
-    pub fn authorize(self, confirmed: bool) -> Check<Authorized> {
+    pub fn authorize(mut self, confirmed: bool) -> Check<Authorized> {
         if self.confirmation.is_some() && !confirmed {
             return Err("Cancelled before sending.");
+        }
+        if let Some(signer) = self.signer.take() {
+            self.resolved.headers.push(signer.header()?);
         }
         Ok(Authorized(self))
     }

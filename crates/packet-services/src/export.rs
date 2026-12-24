@@ -153,6 +153,15 @@ impl Collection {
                     req.cases.retain(|c| c.id == req.selected);
                 }
                 req.fields.auth = req.fields.effective_auth(&self.inherited).clone();
+                if req.fields.auth.scheme == Scheme::Jwt {
+                    req.fields.auth = Auth {
+                        scheme: Scheme::Bearer,
+                        ..Default::default()
+                    };
+                    output.warnings.insert(
+                        "JWT becomes Bearer {{token}}. Signing keys and claims are omitted.",
+                    );
+                }
                 output.sanitize(&mut req)?;
                 requests.push(Item {
                     id: entry.id,

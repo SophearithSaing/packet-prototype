@@ -9,6 +9,7 @@ fn authentication(auth: &Auth) -> Json {
             json!({"type":"basic","basic":[param("username",&auth.name),param("password",&secret)]})
         }
         Scheme::Bearer => json!({"type":"bearer","bearer":[param("token",&secret)]}),
+        Scheme::Jwt => unreachable!("JWT is converted before export"),
         Scheme::HeaderKey | Scheme::QueryKey => {
             let location = if auth.scheme == Scheme::QueryKey {
                 "query"

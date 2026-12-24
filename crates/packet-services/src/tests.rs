@@ -45,6 +45,7 @@ fn shared_host_isolates_cookies_and_secrets_and_refuses_redirects() {
         scheme: Scheme::Bearer,
         name: String::new(),
         credential: Credential::Variable("token".into()),
+        ..Default::default()
     };
     let worker = thread::spawn(move || {
         for (label, cookie) in [

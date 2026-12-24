@@ -106,6 +106,11 @@ impl Capture {
         request.fields.auth = request.fields.effective_auth(inherited).clone();
         request.fields.sync_url(&request.url);
         let mut removed = false;
+        if request.fields.auth.scheme == packet_core::Scheme::Jwt {
+            request.fields.auth.credential = packet_core::Credential::Missing;
+            request.fields.auth.jwt = None;
+            removed = true;
+        }
         if request.fields.auth.scheme == packet_core::Scheme::Basic
             && !reference(&request.fields.auth.name)
         {
