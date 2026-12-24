@@ -264,9 +264,9 @@ impl Workspace {
         Self {
             history: None,
             preferences: Default::default(),
-            history_warning: request.needs_target_check.then(|| {
-                "Reopened from history. Check the target and restore any omitted values.".into()
-            }),
+            history_warning: request
+                .needs_target_check
+                .then(|| "Check the target and restore any omitted values before sending.".into()),
             history_error: None,
             auth_panel: auth::Panel::new(&request.fields.auth, window, cx),
             table: fields::Table::new(cx),

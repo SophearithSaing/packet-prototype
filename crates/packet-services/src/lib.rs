@@ -2,6 +2,7 @@
 pub mod cookies;
 pub mod credentials;
 pub mod history;
+pub mod import;
 pub mod review;
 pub mod storage;
 use std::{

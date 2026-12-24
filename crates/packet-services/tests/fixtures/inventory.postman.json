@@ -1,0 +1,29 @@
+{
+  "info": {
+    "name": "Inventory API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [{"key":"token","value":"excluded-source-token"}],
+  "auth": {"type":"bearer","bearer":[{"key":"token","value":"{{token}}"}]},
+  "event": [{"listen":"prerequest","script":{"exec":["excluded-code"]}}],
+  "item": [
+    {"name":"Stock","item":[
+      {"name":"Items","item":[
+        {"name":"Update","request":{
+          "method":"PATCH",
+          "url":{"raw":"{{base_url}}/stock/:id?key=excluded-key",
+            "query":[{"key":"view","value":"all"},{"key":"view","value":"{{view}}"},{"key":"off","value":"excluded-disabled","disabled":true}]},
+          "header":[{"key":"Accept","value":"application/json"},{"key":"Cookie","value":"excluded-cookie"}],
+          "body":{"mode":"raw","raw":"{\"count\":5,\"owner\":{\"password\":\"excluded-password\"}}"}
+        }},
+        {"name":"Update","request":{
+          "method":"POST","auth":{"type":"basic","basic":[{"key":"password","value":"excluded-basic"}]},
+          "url":"https://localhost/stock?api_key=excluded-query&n=3",
+          "body":{"mode":"urlencoded","urlencoded":[{"key":"sku","value":"ABC"},{"key":"secret","value":"excluded-form"}]}
+        }}
+      ]}
+    ]},
+    {"name":"Locations","request":{"method":"GET","url":{"protocol":"https","host":["example","org"],"path":["locations"]},"auth":{"type":"oauth2"}}},
+    {"name":"Bad","request":{"method":"GET","url":"https://user:excluded-credentials@localhost"}}
+  ]
+}
