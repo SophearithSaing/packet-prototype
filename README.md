@@ -97,6 +97,33 @@ credentials. Remove secrets from the file first: arbitrary literals in
 names, paths or payloads can still be saved as plain text. Check the
 destination, variables and Auth settings before sending an imported request.
 
+## Export a collection
+
+Choose **Export collection** from a collection’s menu (Shift+F10) or the
+command palette (Ctrl+K). If the collection has pending edits, choose
+**Save changes** to include them or **Use saved versions** to leave those
+edits open. Use **Requests** to select which saved requests to include.
+
+Tab moves between controls. Use the arrow keys to change formats:
+
+- **Postman Collection v2.1 JSON** preserves the folder tree. Export one
+  request per payload tab or just the active payload of each request.
+- **OpenAPI 3.0.3 or 3.1.0**, in YAML or JSON, turns folders into tags
+  (deepest first) and payloads into named examples. Path variables become
+  required parameters. Packet documents templated servers on the operation
+  and validates the file offline. If routes conflict, uncheck entries
+  marked **Conflict** under **Requests**, or edit the saved paths first.
+
+**Preview file** shows the exact text Packet will write. Check the warnings
+and review names, URLs and examples for private data before sharing. Packet
+keeps variable placeholders and filters recognizable credentials. Arbitrary
+secrets in literal text can remain. Stored credentials, environment values,
+cookies, history and Packet settings stay out of the file.
+
+Press **Ctrl+Enter** (Command+Enter on macOS) to open Save As. Packet asks
+before replacing a file. Cancelling Save As or declining replacement keeps
+your selections. After saving, choose **Reveal in folder** to locate the file.
+
 ## Navigate and inspect history
 
 Ctrl+K opens the command palette. Search for a command, request, collection

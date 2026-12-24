@@ -1,6 +1,6 @@
 # 07 — Collection export
 
-Status: In progress
+Status: Completed
 
 **Problem:** Postman and OpenAPI represent named payloads differently.
 
