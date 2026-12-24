@@ -131,14 +131,16 @@ impl RequestSearch {
     fn key(&mut self, key: &Keystroke, w: &mut Window, cx: &mut Context<Self>) {
         let navigating = self.query.focus_handle(cx).is_focused(w) || self.list.is_focused(w);
         match key.key.as_str() {
-            "escape" => self.close(w, cx),
+            // Other controls own their popups. Let GPUI dismiss the innermost
+            // popup before the dialog receives Escape.
+            "escape" if navigating => self.close(w, cx),
             "up" | "down" if navigating => {
                 self.search.move_by(if key.key == "up" { -1 } else { 1 });
                 self.scroll
                     .scroll_to_item(self.search.selected(), ScrollStrategy::Nearest);
                 cx.notify();
             }
-            "enter" if navigating || key.modifiers.secondary(cx) => {
+            "enter" if navigating => {
                 if !key.modifiers.shift
                     && !key.modifiers.alt
                     && let Some(row) = self.search.current()
@@ -468,6 +470,41 @@ impl Render for RequestSearch {
 mod tests {
     use super::*;
     use gpui_component::Root;
+
+    #[gpui::test]
+    fn escape_dismisses_the_filter_before_search(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            bind_keys(cx);
+            crate::workspace::bind_keys(cx);
+        });
+        let mut page = None;
+        let (_, cx) = cx.add_window_view(|w, cx| {
+            let shell = cx.new(|cx| {
+                let mut s = Shell::empty(false, cx);
+                s.library
+                    .upsert(Entry::new("Store", None, Kind::Collection));
+                s.welcome.focus(w, cx);
+                s
+            });
+            page = Some(shell.clone());
+            Root::new(shell, w, cx)
+        });
+        let page = page.unwrap();
+        cx.simulate_keystrokes(keys::SEARCH);
+        cx.simulate_keystrokes("tab enter");
+        cx.simulate_event(gpui::KeyUpEvent {
+            keystroke: Keystroke::parse("enter").unwrap(),
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes("escape");
+        cx.update(|w, cx| assert!(w.has_active_dialog(cx)));
+        cx.simulate_keystrokes("escape");
+        cx.update(|w, cx| {
+            assert!(!w.has_active_dialog(cx));
+            assert!(page.read(cx).welcome.is_focused(w));
+        });
+    }
 
     #[gpui::test]
     fn search_reveal_and_open_preserve_the_editor(cx: &mut gpui::TestAppContext) {
