@@ -56,8 +56,9 @@ or folder are saved immediately; choose **Local draft** to keep edits in memory.
 Ctrl+B toggles the explorer. Use the arrow keys to navigate and Enter to
 open a request or expand a folder. Right-click a row or press Shift+F10 for
 its menu. F2 renames the selection and Delete asks for confirmation.
-F6 and Shift+F6 move between groups. Escape in a request body focuses its
-payload tabs. Use Left/Right or Home/End in a tab strip and Enter to edit.
+F6 and Shift+F6 move between groups. With Vim mode off, Escape in a request
+body focuses its payload tabs. Use Left/Right or Home/End in a tab strip and
+Enter to edit.
 
 The workspace is stored in `workspace.sqlite3` under the local application
 data directory (`~/.local/share/packet` on Linux by default). Set `PACKET_DATA_DIR`
@@ -172,6 +173,37 @@ credentials, cookies or a body. A TLS exception requires confirmation for
 one HTTPS loopback origin, expires when Packet exits and never applies to
 Production. Redirects are disabled for requests using that exception.
 
+## Edit with Vim keys
+
+Vim mode is off by default. Turn it on in **Settings → Keyboard → Vim mode**
+and save, or choose **Enable Vim mode** in the command palette (Ctrl+K).
+Both controls share one local preference. It applies to editable JSON and
+text bodies and JWT claims. URLs, form fields, secrets, search boxes and
+read-only responses keep their usual bindings.
+
+Start in Normal mode. For example, put the cursor on the `S` in `"SAVE20"`,
+type `ci"`, enter `SAVE10`, then press Esc. The quotes stay in place.
+Press `u` to undo the whole change or `.` inside another string to repeat it.
+
+| Task | Keys |
+| --- | --- |
+| Move | `h j k l`, `w b e`, `0 $`, `gg G`. Prefix a motion with a count, such as `3j`. |
+| Edit | `d`, `c` or `y` followed by a motion or text object, such as `dw` or `ciw`. `dd` cuts a line, `yy` copies it, `p` pastes and `x` deletes a character. |
+| Insert | `i` inserts, `a` appends and `o` opens a line below. Tab indents. Esc returns to Normal. |
+| Select | `v` selects characters and `V` selects lines. Move to extend, then `y` to copy, `d` to cut or `c` to change. |
+| Undo, redo, repeat | `u`, Ctrl+R (also on macOS), `.` |
+| Search this buffer | `/` forward or `?` backward, then Enter. Use `n` and `N` to step through matches. |
+| Save or jump | `:w` saves the request. `:14` jumps to line 14. Press Enter to run the command. |
+
+Esc cancels a pending command or prompt. F6 and Shift+F6 leave the editor.
+Switching payloads with Alt+1–9 finishes any insertion and cancels unfinished
+commands. Each buffer keeps its cursor, scroll position and undo history.
+Search terms and yanked text stay in memory.
+
+Press Ctrl+/ in a Vim editor to see its shortcuts. Use Command on macOS for
+Packet shortcuts. Send and multi-environment review shortcuts are suspended
+while a Vim prompt is open. Vim commands and plain Enter never send requests.
+
 ## Prepare a request
 
 Alt+Q opens Params, Alt+R opens Headers, and Alt+D returns to Body. Query
@@ -216,8 +248,8 @@ store. Use a randomly generated key of at least 32 bytes for HS256, 48 for
 HS384 or 64 for HS512. Packet uses the UTF-8 bytes of the entered text.
 
 Enter a JSON object in **JWT payload**. All HTTP body tabs share these claims.
-**Format** indents only the claims. Inside the editor, Tab indents and Esc
-returns to the form. Ctrl+S saves the configuration.
+**Format** indents only the claims. Inside the editor, Tab indents and, with
+Vim mode off, Esc returns to the form. Ctrl+S saves the configuration.
 
 ```text
 {

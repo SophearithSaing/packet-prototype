@@ -1,6 +1,6 @@
 # 09 — Vim mode
 
-Status: In progress
+Status: Completed
 
 **Problem:** A pending Vim command could change the wrong payload after focus moves.
 
