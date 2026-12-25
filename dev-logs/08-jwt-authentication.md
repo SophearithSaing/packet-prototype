@@ -1,6 +1,6 @@
 # 08 — JWT authentication
 
-Status: In progress
+Status: Completed
 
 **Problem:** Environments can require different signing keys and claims for the same request.
 

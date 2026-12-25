@@ -207,6 +207,44 @@ and Alt+X expands the pane. Ctrl+Shift+C copies the original text body or
 the displayed fields. Cookie values are masked until you choose Reveal.
 Alt+Esc cancels a pending send.
 
+## Generate a JWT
+
+Press Alt+A and choose **JWT** to sign locally. For an existing token, choose
+**Bearer**. Select a **Secret** variable such as `{{jwt_secret}}` or use
+**Set secret…** to store a key for the current environment in the OS credential
+store. Use a randomly generated key of at least 32 bytes for HS256, 48 for
+HS384 or 64 for HS512. Packet uses the UTF-8 bytes of the entered text.
+
+Enter a JSON object in **JWT payload**. All HTTP body tabs share these claims.
+**Format** indents only the claims. Inside the editor, Tab indents and Esc
+returns to the form. Ctrl+S saves the configuration.
+
+```text
+{
+  "sub": "{{customer_id}}",
+  "admin": {{is_admin}}
+}
+```
+
+Use **Text** variables for claims. Packet escapes `customer_id` inside the
+string and reads `is_admin` as one JSON value, so `false` becomes a boolean.
+Keep secrets out of claims: Packet saves the template as plain text and
+anyone with the token can read the signed values.
+
+**Add expiration** defaults to 15 minutes from signing. Choose 5, 15, 30 or
+60 minutes, or turn it off. A numeric `exp` claim switches to manual expiration
+and supplies the exact time in Unix seconds.
+
+The preview is masked. Reveal shows it for ten seconds. Copy puts only the
+compact token on the clipboard. Neither action sends a request. On send,
+Packet checks every selected environment before dispatch. A missing key or
+invalid claim blocks the whole run. Packet signs separately for each target
+and adds one `Authorization: Bearer …` header.
+
+Signing keys and generated tokens stay out of history, logs, search and
+exports. Collection exports use the Bearer placeholder `{{token}}` and omit
+the claims and signing configuration.
+
 ## Compare environments
 
 Use **Send to multiple…** or Ctrl+Shift+Enter (Command+Shift+Enter on macOS).
