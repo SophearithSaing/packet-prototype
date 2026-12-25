@@ -13,3 +13,7 @@ Status: In progress
 **Problem:** Enabling Vim from the palette could save unrelated changes to an open request.
 
 **Decision:** Save only the preference using the same workspace transaction as Settings, then apply it to all open editors.
+
+**Problem:** Repeating an insertion lost edits made with Backspace or Delete across the starting position.
+
+**Decision:** Record the replacement text and the number of characters removed on each side so repeat also works with multibyte text.

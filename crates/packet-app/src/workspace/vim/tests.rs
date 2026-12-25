@@ -245,3 +245,14 @@ fn opening_a_line_and_repeating_preserves_native_history(cx: &mut TestAppContext
     cx.simulate_keystrokes("u");
     check(cx, &e, "one\ntwo");
 }
+
+#[gpui::test]
+fn repeat_includes_native_backspace_across_the_insert_point(cx: &mut TestAppContext) {
+    let (_, e, cx) = start(cx, "猫a 犬b");
+    cx.simulate_keystrokes("l i backspace");
+    cx.simulate_input("é");
+    cx.simulate_keystrokes("escape 4 l .");
+    check(cx, &e, "éa éb");
+    cx.simulate_keystrokes("u");
+    check(cx, &e, "éa 犬b");
+}

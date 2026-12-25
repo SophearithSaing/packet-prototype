@@ -29,6 +29,8 @@ struct Edit {
     command: Command,
     count: Option<usize>,
     replacement: String,
+    erase_left: usize,
+    erase_right: usize,
 }
 
 impl Edit {
@@ -37,6 +39,8 @@ impl Edit {
             command,
             count,
             replacement: String::new(),
+            erase_left: 0,
+            erase_right: 0,
         }
     }
 }
@@ -47,6 +51,37 @@ struct Insertion {
     // A cheap, shared rope snapshot after the opening command. Capture the
     // committed text on exit, including paste, IME and native indentation.
     before: Rope,
+}
+
+impl Insertion {
+    fn finish(mut self, after: &Rope) -> Option<Edit> {
+        let start = self.start;
+        if after == &self.before {
+            return (!matches!(self.edit.command, Command::Single('i' | 'a'))).then_some(self.edit);
+        }
+        // Keep the insertion point inside the diff, even when identical text
+        // occurs on either side. Backspace and Delete can cross that point.
+        let left = self.before.slice(..start);
+        let right = self.before.slice(start..);
+        let common_left = left
+            .chars()
+            .zip(after.chars())
+            .take_while(|(a, b)| a == b)
+            .count();
+        let from = left.char_to_byte_idx(common_left);
+        let rest = after.slice(from..);
+        let common_right = right
+            .chars_at(right.len())
+            .reversed()
+            .zip(rest.chars_at(rest.len()).reversed())
+            .take_while(|(a, b)| a == b)
+            .count();
+        self.edit.erase_left = left.len_chars() - common_left;
+        self.edit.erase_right = right.len_chars() - common_right;
+        let end = rest.char_to_byte_idx(rest.len_chars() - common_right);
+        self.edit.replacement = rest.slice(..end).to_string();
+        Some(self.edit)
+    }
 }
 
 pub(crate) struct Vim {
@@ -210,18 +245,11 @@ impl Vim {
         if let Some(v) = self.visual.take() {
             self.place(v.head, cx);
         }
-        if let Some(mut insert) = self.insertion.take() {
+        if let Some(insert) = self.insertion.take() {
             let e = self.editor.read(cx);
             let t = e.text();
-            let suffix = insert.before.len() - insert.start;
-            if t.len() >= insert.start + suffix
-                && t.is_char_boundary(insert.start)
-                && t.is_char_boundary(t.len() - suffix)
-            {
-                insert.edit.replacement = t.slice(insert.start..t.len() - suffix).to_string();
-            }
-            if t != &insert.before || !matches!(insert.edit.command, Command::Single('i' | 'a')) {
-                self.last = Some(insert.edit);
+            if let Some(edit) = insert.finish(t) {
+                self.last = Some(edit);
             }
             let p = e.cursor();
             let p = if p > t.line_start_offset(row(t, p)) {
@@ -367,9 +395,8 @@ impl Vim {
             Command::Single('p') => {
                 if let Some((text, lines)) = &self.register {
                     let edit = Edit {
-                        command: Command::Paste { lines: *lines },
-                        count,
                         replacement: text.clone(),
+                        ..Edit::new(Command::Paste { lines: *lines }, count)
                     };
                     self.edit(edit, false, w, cx);
                 }
@@ -387,12 +414,14 @@ impl Vim {
         let line = row(t, p);
         let mut prefix = edit.replacement.clone();
         let mut insert = false;
-        let range = match edit.command {
+        let mut range = match edit.command {
             Command::Single('i' | 'a' | 'o') => {
                 insert = true;
                 let at = match edit.command {
                     Command::Single('o') => {
-                        prefix.insert(0, '\n');
+                        if edit.erase_left == 0 {
+                            prefix.insert(0, '\n');
+                        }
                         end(t, line)
                     }
                     Command::Single('a') => next(t, p).min(end(t, line)),
@@ -453,6 +482,14 @@ impl Vim {
                 range
             }
         };
+        if replay && insert {
+            let left = edit
+                .erase_left
+                .saturating_sub(usize::from(edit.command == Command::Single('o')));
+            let first = t.slice(..range.start).len_chars().saturating_sub(left);
+            let last = (t.slice(..range.end).len_chars() + edit.erase_right).min(t.len_chars());
+            range = t.char_to_byte_idx(first)..t.char_to_byte_idx(last);
+        }
         let start = range.start;
         let caret = self.editor.update(cx, |e, cx| {
             e.begin_undo_group();
