@@ -387,11 +387,23 @@ mod tests {
                 assert_eq!(body.read(cx).value().as_ref(), "123");
             });
         }
-        cx.simulate_keystrokes(&format!("{primary}-, tab tab tab space"));
+        let toggle = |cx: &mut gpui::VisualTestContext| {
+            cx.simulate_keystrokes(&format!("{primary}-, tab tab tab space"));
+            cx.simulate_event(gpui::KeyUpEvent {
+                keystroke: gpui::Keystroke::parse("space").unwrap(),
+            });
+            assert!(saved().preferences.vim);
+        };
+        toggle(cx);
+        cx.simulate_keystrokes("escape tab enter");
         cx.simulate_event(gpui::KeyUpEvent {
-            keystroke: gpui::Keystroke::parse("space").unwrap(),
+            keystroke: gpui::Keystroke::parse("enter").unwrap(),
         });
-        assert!(saved().preferences.vim);
+        cx.update(|w, cx| {
+            assert!(body.focus_handle(cx).is_focused(w));
+            assert!(page.read(cx).library.preferences.vim);
+        });
+        toggle(cx);
         cx.simulate_keystrokes(&format!("{primary}-s"));
         cx.run_until_parked();
         assert!(!saved().preferences.vim);

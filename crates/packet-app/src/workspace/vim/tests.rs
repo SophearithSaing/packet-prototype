@@ -60,7 +60,7 @@ fn visual_linewise_paste_undo_and_invalid_sequences(cx: &mut TestAppContext) {
     let (_, e, cx) = start(cx, "one\ntwo\n猫");
     cx.simulate_keystrokes("d z d escape g x y y p");
     check(cx, &e, "one\none\ntwo\n猫");
-    cx.simulate_keystrokes("u g g shift-v j d");
+    cx.simulate_keystrokes("u g g shift-v j g escape d");
     check(cx, &e, "猫");
     cx.simulate_keystrokes("p");
     check(cx, &e, "猫\none\ntwo");
@@ -72,6 +72,24 @@ fn visual_linewise_paste_undo_and_invalid_sequences(cx: &mut TestAppContext) {
     check(cx, &e, "\née\ntwo");
     cx.simulate_keystrokes("u");
     check(cx, &e, "\none\ntwo");
+}
+
+#[gpui::test]
+fn insert_keeps_indentation_and_newlines_in_the_same_undo_step(cx: &mut TestAppContext) {
+    let (view, e, cx) = start(cx, "");
+    cx.simulate_keystrokes("i tab");
+    cx.simulate_input("é");
+    cx.simulate_keystrokes("enter");
+    cx.simulate_input("猫");
+    cx.simulate_keystrokes("escape");
+    cx.update(|w, cx| {
+        let text = e.read(cx).value();
+        assert!(text.starts_with([' ', '\t']) && text.contains("é\n") && text.ends_with('猫'));
+        assert!(e.focus_handle(cx).is_focused(w));
+        assert_eq!(view.read(cx).next_run, 0);
+    });
+    cx.simulate_keystrokes("u");
+    check(cx, &e, "");
 }
 
 #[gpui::test]

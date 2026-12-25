@@ -277,7 +277,12 @@ impl Vim {
         }
         if k == "escape" && !m.alt {
             cx.stop_propagation();
-            self.cancel(cx);
+            if self.pending.is_empty() {
+                self.cancel(cx);
+            } else {
+                self.pending.clear();
+                cx.notify();
+            }
             return;
         }
         if self.insertion.is_some() {
