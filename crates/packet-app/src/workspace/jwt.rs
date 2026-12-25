@@ -367,8 +367,9 @@ impl Workspace {
         let form = div()
             .flex()
             .flex_col()
-            .gap(px(12.))
-            .p(px(20.))
+            .gap(px(9.))
+            .px(px(20.))
+            .py(px(14.))
             .text_size(px(13.))
             .child(self.jwt_selectors(jwt, cx))
             .child(
