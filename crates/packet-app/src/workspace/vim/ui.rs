@@ -21,6 +21,7 @@ impl Vim {
             .id("vim-mode")
             .role(Role::Status)
             .aria_label(format!("Vim {label}"))
+            .a11y_synthetic_children(|tree| tree.parent_node().set_live(accesskit::Live::Polite))
             .font_family(MONO)
             .font_weight(FontWeight::SEMIBOLD)
             .flex_shrink_0()
@@ -71,12 +72,11 @@ impl Vim {
         if self.prompt.is_some() {
             return bar;
         }
-        let pos = self
-            .editor
-            .read(cx)
-            .text()
-            .offset_to_position(self.cursor(cx));
-        bar.child(format!("Ln {}, Col {}", pos.line + 1, pos.character + 1))
+        let t = self.editor.read(cx).text();
+        let p = self.cursor(cx);
+        let line = row(t, p);
+        let column = t.slice(t.line_start_offset(line)..p).len_chars();
+        bar.child(format!("Ln {}, Col {}", line + 1, column + 1))
     }
 
     pub(crate) fn decorate(&self, body: Div) -> Div {

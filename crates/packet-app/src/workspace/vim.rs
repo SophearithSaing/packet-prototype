@@ -121,6 +121,17 @@ impl Vim {
         cx: &mut Context<Workspace>,
     ) -> Entity<Self> {
         let vim = cx.new(|cx: &mut Context<Self>| {
+            // Pointer clicks and Insert-mode arrow keys move the native caret
+            // without changing text or running a modal command.
+            let mut cursor = editor.read(cx).cursor();
+            cx.observe(editor, move |_, editor, cx| {
+                let next = editor.read(cx).cursor();
+                if cursor != next {
+                    cursor = next;
+                    cx.notify();
+                }
+            })
+            .detach();
             cx.subscribe(editor, |v, _, event: &InputEvent, cx| match event {
                 InputEvent::Blur => v.cancel(cx),
                 InputEvent::Focus => cx.notify(),

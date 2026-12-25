@@ -177,3 +177,71 @@ fn each_buffer_finishes_insertion_and_cancels_pending_operators_on_blur(cx: &mut
     });
     check(cx, &e, "123");
 }
+
+#[gpui::test]
+fn long_text_bodies_keep_independent_scroll_and_form_fields_type_normally(cx: &mut TestAppContext) {
+    let text = "word\n".repeat(2000);
+    let (view, e, cx) = start(cx, &text);
+    cx.update(|_, cx| {
+        view.update(cx, |v, cx| {
+            v.payloads[0].set_format(Format::Text, cx);
+            cx.notify();
+        })
+    });
+    cx.simulate_keystrokes("5 0 0 j");
+    cx.run_until_parked();
+    let offset = cx.update(|_, cx| {
+        assert_eq!(e.read(cx).cursor(), 2500);
+        let y = e.read(cx).scroll_offset().y;
+        assert!(y < px(-1000.));
+        y
+    });
+    cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-d"
+    } else {
+        "ctrl-d"
+    });
+    cx.update(|_, cx| {
+        view.update(cx, |v, cx| {
+            assert_eq!(v.payloads[1].body.read(cx).scroll_offset().y, px(0.));
+            v.payloads[1].set_format(Format::Form, cx);
+            cx.notify();
+        })
+    });
+    cx.simulate_input("dd");
+    cx.simulate_keystrokes("alt-1");
+    cx.update(|_, cx| {
+        assert_eq!(e.read(cx).cursor(), 2500);
+        assert_eq!(e.read(cx).scroll_offset().y, offset);
+        assert!(
+            view.read(cx).payloads[1]
+                .body
+                .read(cx)
+                .value()
+                .starts_with("dd")
+        );
+    });
+    cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-l"
+    } else {
+        "ctrl-l"
+    });
+    cx.simulate_input("dd");
+    cx.update(|_, cx| assert_eq!(view.read(cx).address(cx), "dd"));
+    check(cx, &e, &text);
+}
+
+#[gpui::test]
+fn opening_a_line_and_repeating_preserves_native_history(cx: &mut TestAppContext) {
+    let (_, e, cx) = start(cx, "one\ntwo");
+    cx.simulate_keystrokes("o");
+    cx.simulate_input("line");
+    cx.simulate_keystrokes("escape .");
+    check(cx, &e, "one\nline\nline\ntwo");
+    cx.simulate_keystrokes("2 u");
+    check(cx, &e, "one\ntwo");
+    cx.simulate_keystrokes("2 d d");
+    check(cx, &e, "");
+    cx.simulate_keystrokes("u");
+    check(cx, &e, "one\ntwo");
+}
