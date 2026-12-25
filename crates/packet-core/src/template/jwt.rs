@@ -205,7 +205,7 @@ impl Target<'_> {
         }
     }
 
-    pub(super) fn jwt_claims(&self, auth: &Auth) -> Check<Json> {
+    fn jwt_claims(&self, auth: &Auth) -> Check<Json> {
         fn expand(
             target: &Target<'_>,
             value: &mut Json,
@@ -232,7 +232,9 @@ impl Target<'_> {
                 }
                 Json::String(text) => {
                     if let Some(key) = bare.get(text) {
-                        *value=serde_json::from_str(read(key)?).map_err(|_|"A bare JWT variable must contain one JSON value. Quote it for text.")?;
+                        *value=serde_json::from_str(read(key)?).map_err(|_| {
+                            "A bare JWT variable must contain one JSON value. Quote it for text."
+                        })?;
                     } else {
                         let mut output = String::new();
                         let tail = walk_template(text, |part, key| {
@@ -256,6 +258,11 @@ impl Target<'_> {
             return Err(EXP);
         }
         Ok(template.value)
+    }
+
+    /// Validate the payload independently of the key, without opening the vault.
+    pub fn check_jwt_claims(&self, auth: &Auth) -> Check<()> {
+        self.jwt_claims(auth).map(|_| ())
     }
 
     pub fn jwt_signer(&self, auth: &Auth) -> Check<JwtSigner> {

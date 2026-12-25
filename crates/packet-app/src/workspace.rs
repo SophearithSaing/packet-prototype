@@ -1,5 +1,6 @@
 mod auth;
 mod fields;
+mod jwt;
 pub(crate) mod response;
 mod send;
 mod tabs;
@@ -80,6 +81,7 @@ pub struct Workspace {
     pub history_warning: Option<String>,
     history_error: Option<&'static str>,
     auth_panel: auth::Panel,
+    jwt: Option<jwt::Panel>,
     table: fields::Table,
     environment: Option<packet_core::Environment>,
     target_pending: bool,
@@ -140,6 +142,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.target_pending = pending;
+        self.refresh_jwt(cx);
         if pending {
             for case in &mut self.payloads {
                 if let Some(response) = &mut case.response {
@@ -206,8 +209,12 @@ impl Workspace {
                 case.response = case.inactive.remove(&after);
             }
         }
+        let changed = self.environment != environment;
         self.environment = environment;
         self.inherited = inherited;
+        if changed || auth_changed {
+            self.refresh_jwt(cx);
+        }
         self.check_references(cx);
         cx.notify();
     }
@@ -269,6 +276,7 @@ impl Workspace {
                 .then(|| "Check the target and restore any omitted values before sending.".into()),
             history_error: None,
             auth_panel: auth::Panel::new(&request.fields.auth, window, cx),
+            jwt: None,
             table: fields::Table::new(cx),
             environment: None,
             target_pending: false,
@@ -324,12 +332,18 @@ impl Workspace {
         if !self.demo
             && let Some(case) = self.payloads.get(self.active)
         {
+            // The open JWT editor shows key and claims errors next to their fields.
+            let no_auth = packet_core::Auth::default();
             self.reference_error = self
                 .target()
                 .check_references(
                     &self.url.read(cx).value(),
                     &self.fields,
-                    self.effective_auth(),
+                    if self.jwt.is_some() {
+                        &no_auth
+                    } else {
+                        self.effective_auth()
+                    },
                     &case.body.read(cx).value(),
                 )
                 .err();
@@ -404,6 +418,7 @@ impl Workspace {
         if let Some(payload) = self.payloads.get(index) {
             self.expanded = false;
             self.table.page = fields::Page::Body;
+            self.jwt = None;
             self.rename = None;
             self.active = index;
             self.tab_scroll.scroll_to_item(index);

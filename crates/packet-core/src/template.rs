@@ -423,7 +423,7 @@ impl Target<'_> {
             self.credential_id(auth)?;
         }
         if auth.scheme == Scheme::Jwt {
-            self.jwt_claims(auth)?;
+            self.check_jwt_claims(auth)?;
         }
         check(body)
     }

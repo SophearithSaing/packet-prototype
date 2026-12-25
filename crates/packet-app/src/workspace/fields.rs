@@ -226,10 +226,14 @@ impl Workspace {
         self.rename = None;
         self.table.page = page;
         if page == Page::Auth {
+            self.open_jwt(window, cx);
+            self.check_references(cx);
             self.auth_panel.focus.focus(window, cx);
             cx.notify();
             return;
         }
+        self.jwt = None;
+        self.check_references(cx);
         if page == Page::Body {
             self.select(self.active, window, cx);
             return;
@@ -303,7 +307,12 @@ impl Workspace {
             values.push(("Content-Type".into(), case.format.content_type().into()));
         }
         if let Some(name) = self.effective_auth().header() {
-            values.push((name.to_owned(), "••••••••".into()));
+            let value = if self.effective_auth().scheme == Scheme::Jwt {
+                "Bearer ••••••••"
+            } else {
+                "••••••••"
+            };
+            values.push((name.to_owned(), value.into()));
         }
         if self.preferences.network.send_cookies
             && !self.fields.omit_cookies

@@ -4,19 +4,21 @@ use gpui_component::WindowExt;
 use packet_core::{Auth, Credential, Credentials, Scheme, Value};
 use packet_services::credentials::Vault;
 
-const SCHEMES: [Scheme; 6] = [
+pub(super) const SCHEMES: [Scheme; 7] = [
     Scheme::Inherit,
     Scheme::None,
     Scheme::Bearer,
     Scheme::Basic,
     Scheme::HeaderKey,
     Scheme::QueryKey,
+    Scheme::Jwt,
 ];
 
 pub(super) struct Panel {
     pub collection: Option<String>,
     pub focus: gpui::FocusHandle,
     name: Entity<InputState>,
+    previous_jwt: Option<Auth>,
     _change: Subscription,
 }
 
@@ -33,25 +35,45 @@ impl Panel {
             focus: cx.focus_handle(),
             collection: None,
             name,
+            previous_jwt: None,
             _change: change,
         }
     }
 }
 
 impl Workspace {
-    fn auth_changed(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn auth_changed(&mut self, cx: &mut Context<Self>) {
         for case in &mut self.payloads {
             case.changed();
         }
+        self.refresh_jwt(cx);
         self.edited(cx);
     }
 
-    fn choose_scheme(&mut self, scheme: Scheme, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn choose_scheme(
+        &mut self,
+        scheme: Scheme,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.fields.auth.scheme != scheme {
-            self.fields.auth = Auth {
-                scheme,
-                ..Default::default()
+            if self.fields.auth.scheme == Scheme::Jwt {
+                self.auth_panel.previous_jwt = Some(std::mem::take(&mut self.fields.auth));
+                self.jwt = None;
+            }
+            self.fields.auth = if scheme == Scheme::Jwt {
+                self.auth_panel.previous_jwt.take().unwrap_or_else(|| Auth {
+                    scheme,
+                    jwt: Some(Default::default()),
+                    ..Default::default()
+                })
+            } else {
+                Auth {
+                    scheme,
+                    ..Default::default()
+                }
             };
+            self.open_jwt(window, cx);
             self.auth_panel
                 .name
                 .update(cx, |name, cx| name.set_value("", window, cx));
@@ -60,7 +82,7 @@ impl Workspace {
         self.auth_panel.focus.focus(window, cx);
     }
 
-    fn choose_variable(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+    pub(super) fn choose_variable(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let view = cx.weak_entity();
         let names = self
             .environment
@@ -101,15 +123,17 @@ impl Workspace {
             })
     }
 
-    fn direct_credential(&self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn direct_credential(&self, window: &mut Window, cx: &mut Context<Self>) {
         if self.demo || window.has_active_dialog(cx) {
             return;
         }
-        let value = cx.new(|cx| {
-            InputState::new(window, cx)
-                .masked(true)
-                .placeholder("Credential")
-        });
+        let algorithm = self.fields.auth.jwt.as_ref().map(|j| j.algorithm);
+        let field = if algorithm.is_some() {
+            "Signing secret"
+        } else {
+            "Credential"
+        };
+        let value = cx.new(|cx| InputState::new(window, cx).masked(true).placeholder(field));
         let view = cx.weak_entity();
         let scope = self.environment.as_ref().map(|env| env.id);
         let label = self
@@ -118,6 +142,7 @@ impl Workspace {
             .map(|env| env.name.clone())
             .unwrap_or_else(|| "No environment".into());
         let form = cx.new(|_| Direct {
+            algorithm,
             value: value.clone(),
             view,
             scope,
@@ -126,7 +151,7 @@ impl Workspace {
         });
         window.open_dialog(cx, move |dialog, _, cx| {
             dialog
-                .title(format!("Set credential · {label}"))
+                .title(format!("{field} · {label}"))
                 .keyboard(!form.read(cx).busy)
                 .overlay_closable(false)
                 .close_button(!form.read(cx).busy)
@@ -136,6 +161,9 @@ impl Workspace {
     }
 
     pub(super) fn auth_pane(&self, cx: &Context<Self>) -> Div {
+        if let Some(panel) = &self.jwt {
+            return self.jwt_pane(panel, cx);
+        }
         let scheme = self.fields.auth.scheme;
         let inherited = self
             .auth_panel
@@ -272,7 +300,7 @@ impl Workspace {
                                 .child(format!(
                                     "{name}: {}••••••••",
                                     match self.effective_auth().scheme {
-                                        Scheme::Bearer => "Bearer ",
+                                        Scheme::Bearer | Scheme::Jwt => "Bearer ",
                                         Scheme::Basic => "Basic ",
                                         _ => "",
                                     }
@@ -307,6 +335,7 @@ impl Workspace {
 }
 
 struct Direct {
+    algorithm: Option<packet_core::JwtAlgorithm>,
     value: Entity<InputState>,
     scope: Option<Id>,
     view: gpui::WeakEntity<Workspace>,
@@ -320,6 +349,13 @@ impl Direct {
             return;
         }
         let secret = self.value.read(cx).value().to_string();
+        if let Some(algorithm) = self.algorithm
+            && let Err(error) = algorithm.validate_key(&secret)
+        {
+            self.error = Some(error);
+            cx.notify();
+            return;
+        }
         let id = Id::new_v4();
         let scope = self.scope;
         self.busy = true;
@@ -364,7 +400,11 @@ impl Render for Direct {
             )
             .child(
                 Input::new(&self.value)
-                    .aria_label("Credential")
+                    .aria_label(if self.algorithm.is_some() {
+                        "Signing secret"
+                    } else {
+                        "Credential"
+                    })
                     .disabled(self.busy),
             )
             .child("Stored for this environment only. Save the request to keep the reference.")

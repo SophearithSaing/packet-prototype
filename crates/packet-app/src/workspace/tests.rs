@@ -7,7 +7,10 @@ fn setup(cx: &mut TestAppContext) -> (Entity<Workspace>, &mut VisualTestContext)
     open_editor(cx, true)
 }
 
-fn open_editor(cx: &mut TestAppContext, demo: bool) -> (Entity<Workspace>, &mut VisualTestContext) {
+pub(super) fn open_editor(
+    cx: &mut TestAppContext,
+    demo: bool,
+) -> (Entity<Workspace>, &mut VisualTestContext) {
     cx.update(|cx| {
         gpui_component::init(cx);
         bind_keys(cx);

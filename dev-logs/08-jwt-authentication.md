@@ -9,3 +9,7 @@ Status: In progress
 **Problem:** Time spent reviewing a request could consume the token’s lifetime.
 
 **Decision:** Freeze validated signing inputs during preparation and calculate automatic expiration when the user authorizes the send.
+
+**Problem:** JWT claims are readable, and a preview can outlive the inputs used to sign it.
+
+**Decision:** Accept only Text variables in claims, clear the preview on edits or target changes and limit reveal to ten seconds.
