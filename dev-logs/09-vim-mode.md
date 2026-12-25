@@ -1,7 +1,11 @@
 # 09 — Vim mode
 
-Status: Planned
+Status: In progress
 
 **Problem:** A pending Vim command could change the wrong payload after focus moves.
 
 **Decision:** Limit Vim mode to editable text and JSON bodies and JWT claims, and cancel pending commands when focus changes.
+
+**Problem:** Replacing a quoted value takes several keystrokes but should undo in one step.
+
+**Decision:** Group the initial change and native text input in the editor’s undo history until Escape or focus loss.

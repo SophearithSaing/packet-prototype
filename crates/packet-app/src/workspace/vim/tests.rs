@@ -1,0 +1,179 @@
+use super::*;
+use crate::workspace::tests::open_editor;
+use gpui::{TestAppContext, VisualTestContext};
+
+fn start<'a>(
+    cx: &'a mut TestAppContext,
+    text: &str,
+) -> (
+    Entity<Workspace>,
+    Entity<EditorState>,
+    &'a mut VisualTestContext,
+) {
+    let (view, cx) = open_editor(cx, false);
+    cx.update(|w, _| w.activate_window());
+    cx.run_until_parked();
+    cx.simulate_keystrokes("alt-1");
+    let editor = cx.update(|w, cx| {
+        view.update(cx, |v, cx| {
+            let e = v.payloads[0].body.clone();
+            e.update(cx, |e, cx| e.set_value(text.to_owned(), w, cx));
+            v.preferences.vim = true;
+            cx.notify();
+            e
+        })
+    });
+    cx.run_until_parked();
+    (view, editor, cx)
+}
+
+fn check(cx: &mut VisualTestContext, editor: &Entity<EditorState>, text: &str) {
+    cx.run_until_parked();
+    cx.update(|_, cx| assert_eq!(editor.read(cx).value().as_ref(), text));
+}
+
+#[gpui::test]
+fn change_quote_is_one_undo_step_and_repeat_uses_the_next_object(cx: &mut TestAppContext) {
+    let original = r#"["SAVE20","foo"]"#;
+    let (view, e, cx) = start(cx, original);
+    cx.simulate_keystrokes("2 l c i \"");
+    check(cx, &e, r#"["","foo"]"#);
+    cx.simulate_input("SAVE");
+    cx.simulate_input("10");
+    cx.simulate_keystrokes("escape");
+    check(cx, &e, r#"["SAVE10","foo"]"#);
+    cx.simulate_keystrokes("u");
+    check(cx, &e, original);
+    cx.simulate_keystrokes("ctrl-r");
+    check(cx, &e, r#"["SAVE10","foo"]"#);
+    cx.simulate_keystrokes("0 1 1 l .");
+    check(cx, &e, r#"["SAVE10","SAVE10"]"#);
+    cx.update(|_, cx| {
+        let v = view.read(cx);
+        assert!(v.payloads[0].error.is_none());
+        assert_eq!(v.next_run, 0);
+    });
+}
+
+#[gpui::test]
+fn visual_linewise_paste_undo_and_invalid_sequences(cx: &mut TestAppContext) {
+    let (_, e, cx) = start(cx, "one\ntwo\n猫");
+    cx.simulate_keystrokes("d z d escape g x y y p");
+    check(cx, &e, "one\none\ntwo\n猫");
+    cx.simulate_keystrokes("u g g shift-v j d");
+    check(cx, &e, "猫");
+    cx.simulate_keystrokes("p");
+    check(cx, &e, "猫\none\ntwo");
+    cx.simulate_keystrokes("g g x");
+    check(cx, &e, "\none\ntwo");
+    cx.simulate_keystrokes("j l v h c");
+    cx.simulate_input("é");
+    cx.simulate_keystrokes("escape");
+    check(cx, &e, "\née\ntwo");
+    cx.simulate_keystrokes("u");
+    check(cx, &e, "\none\ntwo");
+}
+
+#[gpui::test]
+fn prompts_wrap_restore_focus_and_never_send(cx: &mut TestAppContext) {
+    let (view, e, cx) = start(cx, "one\ntwo\none");
+    cx.simulate_keystrokes("/");
+    cx.simulate_input("one");
+    cx.simulate_keystrokes(keys::SEND);
+    cx.simulate_keystrokes(keys::REVIEW);
+    cx.update(|_, cx| {
+        assert!(
+            view.read(cx)
+                .current_vim()
+                .unwrap()
+                .read(cx)
+                .prompt
+                .is_some()
+        )
+    });
+    cx.simulate_keystrokes("enter");
+    cx.update(|w, cx| {
+        assert!(e.focus_handle(cx).is_focused(w));
+        assert_eq!(e.read(cx).cursor(), 8);
+    });
+    cx.simulate_keystrokes("n");
+    cx.update(|_, cx| assert_eq!(e.read(cx).cursor(), 0));
+    cx.simulate_keystrokes("shift-n ?");
+    cx.simulate_input("two");
+    cx.simulate_keystrokes("escape");
+    cx.update(|_, cx| assert_eq!(e.read(cx).cursor(), 8));
+    for (cmd, message) in [
+        (":0", "Line out of range"),
+        (":send", "Unknown Vim command"),
+        ("/absent", "Pattern not found"),
+    ] {
+        cx.simulate_keystrokes(&cmd[..1]);
+        cx.simulate_input(&cmd[1..]);
+        cx.simulate_keystrokes("enter");
+        cx.update(|_, cx| {
+            assert_eq!(
+                view.read(cx).current_vim().unwrap().read(cx).error,
+                Some(message)
+            )
+        });
+    }
+    cx.simulate_keystrokes(":");
+    cx.simulate_input("2");
+    cx.simulate_keystrokes("enter enter");
+    cx.update(|_, cx| {
+        assert_eq!(e.read(cx).cursor(), 4);
+        assert_eq!(view.read(cx).next_run, 0);
+    });
+    check(cx, &e, "one\ntwo\none");
+}
+
+#[gpui::test]
+fn each_buffer_finishes_insertion_and_cancels_pending_operators_on_blur(cx: &mut TestAppContext) {
+    let (view, e, cx) = start(cx, "123");
+    cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-d"
+    } else {
+        "ctrl-d"
+    });
+    cx.simulate_keystrokes("alt-1 l d alt-2");
+    cx.update(|_, cx| {
+        let v = view.read(cx);
+        assert_eq!(v.active, 1);
+        assert!(v.payloads[0].vim.read(cx).pending.is_empty());
+    });
+    cx.simulate_keystrokes("l i");
+    cx.simulate_input("99");
+    cx.simulate_keystrokes("alt-1 l");
+    cx.update(|_, cx| {
+        assert_eq!(e.read(cx).cursor(), 2);
+        assert_eq!(
+            view.read(cx).payloads[1].body.read(cx).value().as_ref(),
+            "19923"
+        );
+    });
+    check(cx, &e, "123");
+    cx.simulate_keystrokes("alt-2 u");
+    cx.update(|_, cx| {
+        assert_eq!(
+            view.read(cx).payloads[1].body.read(cx).value().as_ref(),
+            "123"
+        )
+    });
+    cx.simulate_keystrokes("alt-a up tab tab tab tab tab tab a");
+    cx.simulate_input("\"x\":1");
+    cx.simulate_keystrokes("escape alt-d alt-a tab tab tab tab tab tab");
+    cx.update(|_, cx| {
+        assert_eq!(
+            view.read(cx).snapshot(cx).fields.auth.jwt.unwrap().claims,
+            r#"{"x":1}"#
+        )
+    });
+    cx.simulate_keystrokes("u");
+    cx.update(|_, cx| {
+        assert_eq!(
+            view.read(cx).snapshot(cx).fields.auth.jwt.unwrap().claims,
+            "{}"
+        )
+    });
+    check(cx, &e, "123");
+}

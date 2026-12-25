@@ -4,6 +4,7 @@ mod jwt;
 pub(crate) mod response;
 mod send;
 mod tabs;
+pub(crate) mod vim;
 pub use response::Response;
 
 use std::{cell::OnceCell, rc::Rc};
@@ -97,6 +98,7 @@ pub struct Workspace {
     pub revision: u64,
     url: Entity<InputState>,
     _url_changes: Subscription,
+    _vim_keys: Subscription,
     pub(super) payloads: Vec<Payload>,
     active: usize,
     tab_scroll: ScrollHandle,
@@ -292,6 +294,7 @@ impl Workspace {
             revision: 0,
             url,
             _url_changes: changes,
+            _vim_keys: Self::listen_vim(cx),
             payloads,
             active,
             tab_scroll,
@@ -339,7 +342,7 @@ impl Workspace {
                 .check_references(
                     &self.url.read(cx).value(),
                     &self.fields,
-                    if self.jwt.is_some() {
+                    if self.jwt_open() {
                         &no_auth
                     } else {
                         self.effective_auth()
@@ -418,7 +421,9 @@ impl Workspace {
         if let Some(payload) = self.payloads.get(index) {
             self.expanded = false;
             self.table.page = fields::Page::Body;
-            self.jwt = None;
+            if let Some(panel) = &mut self.jwt {
+                panel.clear_preview();
+            }
             self.rename = None;
             self.active = index;
             self.tab_scroll.scroll_to_item(index);
@@ -488,6 +493,7 @@ impl Workspace {
             return self.fields_pane(cx);
         }
         let case = &self.payloads[self.active];
+        let vim = self.current_vim().map(|v| v.read(cx));
         let status = if matches!(case.format, Format::Form | Format::Multipart) {
             div().child("One name=value per line")
         } else if case.format == Format::Text {
@@ -526,27 +532,38 @@ impl Workspace {
             )
             .child(self.request_sections(cx))
             .child(self.payload_tabs(cx))
-            .child(code(&case.body, "Request body", false))
-            .child(metadata().child(status).when(
-                case.format == Format::Json && case.error.is_none(),
-                |row| {
-                    row.child(
-                        button("format")
-                            .child(icon('\u{ead3}'))
-                            .child("Format")
-                            .on_click(cx.listener(|view, _, window, cx| {
-                                view.payloads[view.active].body.update(cx, |body, cx| {
-                                    if let Ok(json) =
-                                        serde_json::from_str::<serde_json::Value>(&body.value())
-                                    {
-                                        body.replace_all(format!("{json:#}"), window, cx);
-                                    }
-                                    body.focus(window, cx);
-                                })
-                            })),
+            .child(
+                code(&case.body, "Request body", false).when_some(vim, |body, v| v.decorate(body)),
+            )
+            .child(
+                metadata()
+                    .when_some(vim, |bar, v| bar.child(v.badge()))
+                    .child(
+                        vim.and_then(vim::Vim::message)
+                            .unwrap_or(status)
+                            .flex_1()
+                            .min_w_0()
+                            .truncate(),
                     )
-                },
-            ))
+                    .when_some(vim, |bar, v| v.position(bar, cx))
+                    .when(case.format == Format::Json && case.error.is_none(), |row| {
+                        row.child(
+                            button("format")
+                                .child(icon('\u{ead3}'))
+                                .child("Format")
+                                .on_click(cx.listener(|view, _, window, cx| {
+                                    view.payloads[view.active].body.update(cx, |body, cx| {
+                                        if let Ok(json) =
+                                            serde_json::from_str::<serde_json::Value>(&body.value())
+                                        {
+                                            body.replace_all(format!("{json:#}"), window, cx);
+                                        }
+                                        body.focus(window, cx);
+                                    })
+                                })),
+                        )
+                    }),
+            )
     }
 }
 
@@ -812,7 +829,12 @@ impl Render for Workspace {
                         )
                     }),
             )
-            .child(
+            .child(if self.vim_focused(window, cx) {
+                self.current_vim()
+                    .unwrap()
+                    .read(cx)
+                    .footer(self.demo, window, cx)
+            } else {
                 bar(36.)
                     .bg(rgb(CANVAS))
                     .text_size(px(12.))
@@ -829,8 +851,8 @@ impl Render for Workspace {
                     .when(!self.demo, |bar| {
                         bar.child("Send to multiple")
                             .child(keys::hint(&crate::shell::ReviewTargets, cx))
-                    }),
-            )
+                    })
+            })
     }
 }
 

@@ -59,7 +59,9 @@ impl Workspace {
         if self.fields.auth.scheme != scheme {
             if self.fields.auth.scheme == Scheme::Jwt {
                 self.auth_panel.previous_jwt = Some(std::mem::take(&mut self.fields.auth));
-                self.jwt = None;
+                if let Some(panel) = &mut self.jwt {
+                    panel.clear_preview();
+                }
             }
             self.fields.auth = if scheme == Scheme::Jwt {
                 self.auth_panel.previous_jwt.take().unwrap_or_else(|| Auth {
@@ -161,7 +163,9 @@ impl Workspace {
     }
 
     pub(super) fn auth_pane(&self, cx: &Context<Self>) -> Div {
-        if let Some(panel) = &self.jwt {
+        if let Some(panel) = &self.jwt
+            && self.fields.auth.scheme == Scheme::Jwt
+        {
             return self.jwt_pane(panel, cx);
         }
         let scheme = self.fields.auth.scheme;

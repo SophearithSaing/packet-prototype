@@ -147,6 +147,7 @@ pub struct Library {
 pub struct Preferences {
     pub restore_tabs: bool,
     pub font_size: u8,
+    pub vim: bool,
     pub send_key: Option<String>,
     pub review_key: Option<String>,
     pub network: Network,
@@ -157,6 +158,7 @@ impl Default for Preferences {
         Self {
             restore_tabs: true,
             font_size: 14,
+            vim: false,
             send_key: None,
             review_key: None,
             network: Network::default(),

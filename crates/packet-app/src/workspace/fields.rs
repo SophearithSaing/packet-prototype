@@ -232,7 +232,9 @@ impl Workspace {
             cx.notify();
             return;
         }
-        self.jwt = None;
+        if let Some(panel) = &mut self.jwt {
+            panel.clear_preview();
+        }
         self.check_references(cx);
         if page == Page::Body {
             self.select(self.active, window, cx);

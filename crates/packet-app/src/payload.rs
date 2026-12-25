@@ -3,13 +3,14 @@ use gpui_component::input::{EditorState, InputEvent};
 use packet_core::{Case, Format, Id};
 use packet_services::Reply;
 
-use crate::workspace::{Response, Workspace};
+use crate::workspace::{Response, Workspace, vim::Vim};
 
 pub struct Payload {
     pub id: Id,
     pub format: Format,
     pub name: SharedString,
     pub body: Entity<EditorState>,
+    pub vim: Entity<Vim>,
     pub response: Option<Response>,
     pub inactive: std::collections::HashMap<Option<Id>, Response>,
     pub pending: Option<Pending>,
@@ -108,6 +109,7 @@ impl Payload {
             id,
             format,
             name: name.into(),
+            vim: Vim::attach(&body, cx),
             body,
             response: None,
             inactive: Default::default(),

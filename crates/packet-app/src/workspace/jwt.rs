@@ -11,6 +11,7 @@ mod tests;
 
 pub(super) struct Panel {
     claims: Entity<EditorState>,
+    pub(super) vim: Entity<vim::Vim>,
     _changes: Subscription,
     manual: bool,
     syntax: Option<String>,
@@ -21,7 +22,24 @@ pub(super) struct Panel {
     copied: bool,
 }
 
+impl Panel {
+    pub(super) fn clear_preview(&mut self) {
+        // Cancelling the completion task prevents an older vault read from publishing.
+        self.preparing = None;
+        self.token = None;
+        self.reveal = None;
+        self.error = None;
+        self.copied = false;
+    }
+}
+
 impl Workspace {
+    pub(super) fn jwt_open(&self) -> bool {
+        self.table.page == fields::Page::Auth
+            && self.fields.auth.scheme == Scheme::Jwt
+            && self.jwt.is_some()
+    }
+
     pub(super) fn open_jwt(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         if self.fields.auth.scheme != Scheme::Jwt {
             return;
@@ -46,6 +64,7 @@ impl Workspace {
                 }
             });
             self.jwt = Some(Panel {
+                vim: vim::Vim::attach(&claims, cx),
                 claims,
                 _changes: changes,
                 manual: false,
@@ -69,15 +88,13 @@ impl Workspace {
         credentials: impl Credentials + Send + 'static,
         cx: &mut Context<Self>,
     ) {
+        if !self.jwt_open() {
+            return;
+        }
         let Some(panel) = self.jwt.as_mut() else {
             return;
         };
-        // Cancelling the completion task prevents an older vault read from publishing.
-        panel.preparing = None;
-        panel.token = None;
-        panel.reveal = None;
-        panel.error = None;
-        panel.copied = false;
+        panel.clear_preview();
         cx.notify();
         let Some(jwt) = self.fields.auth.jwt.as_ref() else {
             return;
@@ -354,6 +371,7 @@ impl Workspace {
     }
 
     pub(super) fn jwt_pane(&self, panel: &Panel, cx: &Context<Self>) -> Div {
+        let vim = self.current_vim().map(|v| v.read(cx));
         let jwt = self
             .fields
             .auth
@@ -416,14 +434,18 @@ impl Workspace {
                 )
             })
             .child(
-                row().child(label("JWT payload")).child(fine("JSON")).child(
-                    Button::new("jwt-format")
-                        .small()
-                        .ghost()
-                        .ml_auto()
-                        .label("Format")
-                        .on_click(cx.listener(|v, _, w, cx| v.format_claims(w, cx))),
-                ),
+                row()
+                    .child(label("JWT payload"))
+                    .child(fine("JSON"))
+                    .when_some(vim, |r, v| r.child(v.badge()))
+                    .child(
+                        Button::new("jwt-format")
+                            .small()
+                            .ghost()
+                            .ml_auto()
+                            .label("Format")
+                            .on_click(cx.listener(|v, _, w, cx| v.format_claims(w, cx))),
+                    ),
             )
             .child(
                 div()
@@ -443,11 +465,20 @@ impl Workspace {
                         w.focus_next(cx);
                         cx.stop_propagation();
                     }))
-                    .child(code(&panel.claims, "JWT claims", false)),
+                    .child(
+                        code(&panel.claims, "JWT claims", false)
+                            .when_some(vim, |body, v| v.decorate(body)),
+                    ),
             )
-            .when_some(panel.syntax.clone(), |p, error| {
-                p.child(fine(error).text_color(rgb(ERROR)))
-            })
+            .when_some(
+                vim.and_then(vim::Vim::message).or_else(|| {
+                    panel
+                        .syntax
+                        .clone()
+                        .map(|error| fine(error).text_color(rgb(ERROR)))
+                }),
+                |p, status| p.child(status),
+            )
             .child(self.expiration(jwt.minutes, panel.manual, cx))
             .child(self.generated_token(panel, cx))
             .when(self.auth_panel.collection.is_some(), |p| {
