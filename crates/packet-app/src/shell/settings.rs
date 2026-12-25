@@ -34,6 +34,11 @@ impl Shell {
         }
         let shell = cx.weak_entity();
         let original = self.library.preferences.clone();
+        let vim = all
+            && self
+                .drafts
+                .get(self.active)
+                .is_some_and(|draft| draft.editor.read(cx).vim_origin(window, cx).is_some());
         let sheet = cx.new(|cx: &mut Context<Sheet>| {
             let timeout = cx.new(|cx| {
                 InputState::new(window, cx).default_value(original.network.timeout.to_string())
@@ -49,7 +54,11 @@ impl Shell {
                             .unwrap_or_default(),
                     )
             });
-            let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search shortcuts"));
+            let search = cx.new(|cx| {
+                InputState::new(window, cx)
+                    .placeholder("Search shortcuts")
+                    .default_value(if vim { "Vim" } else { "" })
+            });
             cx.subscribe(&search, |_, _, _: &InputEvent, cx| cx.notify())
                 .detach();
             let weak = cx.weak_entity();
@@ -62,7 +71,7 @@ impl Shell {
             });
             Sheet {
                 shell,
-                origin: window.focused(cx),
+                origin: self.overlay_origin(window, cx),
                 scope: cx.focus_handle(),
                 first: cx.focus_handle(),
                 original: original.clone(),
@@ -340,8 +349,16 @@ impl Sheet {
             n.follow_redirects,
             n.send_cookies,
             n.local_tls_exception.is_none(),
+            self.draft.vim,
         ][index];
         button_base(("toggle", index))
+            .when(index == 3, |b| {
+                b.aria_label(if active {
+                    "Vim mode on"
+                } else {
+                    "Vim mode off"
+                })
+            })
             .w(px(42.))
             .h(px(24.))
             .rounded(px(15.))
@@ -356,6 +373,7 @@ impl Sheet {
                 match index {
                     0 => n.follow_redirects = !active,
                     1 => n.send_cookies = !active,
+                    3 => s.draft.vim = !active,
                     _ => {
                         n.local_tls_exception = active.then(String::new);
                         if active {
@@ -467,6 +485,23 @@ impl Render for Sheet {
                             .child("All shortcuts  ›")
                             .on_click(cx.listener(|s, _, w, cx| s.show(true, w, cx))),
                     ),
+                )
+                .child(
+                    bar(53.)
+                        .border_b_0()
+                        .pl(px(24.))
+                        .pr_0()
+                        .text_size(px(13.))
+                        .child(
+                            div().flex_1().child("Vim mode").child(
+                                div()
+                                    .mt(px(4.))
+                                    .text_size(px(12.))
+                                    .text_color(rgb(MUTED))
+                                    .child("Use Vim keys in JSON and text bodies and JWT claims."),
+                            ),
+                        )
+                        .child(self.toggle(3, cx)),
                 )
                 .child(self.keyboard(cx))
                 .child(line())

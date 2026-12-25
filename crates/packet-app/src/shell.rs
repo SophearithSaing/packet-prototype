@@ -348,6 +348,14 @@ impl Shell {
         cx.notify();
     }
 
+    // A Vim prompt disappears on blur. Restore its owning editor instead.
+    fn overlay_origin(&self, window: &Window, cx: &App) -> Option<FocusHandle> {
+        self.drafts
+            .get(self.active)
+            .and_then(|d| d.editor.read(cx).vim_origin(window, cx))
+            .or_else(|| window.focused(cx))
+    }
+
     fn cycle_focus(&self, reverse: bool, window: &mut Window, cx: &mut Context<Self>) {
         if !matches!(self.phase, Phase::Ready | Phase::Saving) {
             return;
@@ -358,7 +366,7 @@ impl Shell {
         }
         if let Some(draft) = self.drafts.get(self.active) {
             groups.push(self.tab_focus.clone());
-            groups.extend(draft.editor.read(cx).focus_groups(cx));
+            groups.extend(draft.editor.read(cx).focus_groups(window, cx));
         } else {
             groups.push(self.welcome.clone());
         }

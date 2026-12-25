@@ -9,3 +9,7 @@ Status: In progress
 **Problem:** Replacing a quoted value takes several keystrokes but should undo in one step.
 
 **Decision:** Group the initial change and native text input in the editor’s undo history until Escape or focus loss.
+
+**Problem:** Enabling Vim from the palette could save unrelated changes to an open request.
+
+**Decision:** Save only the preference using the same workspace transaction as Settings, then apply it to all open editors.

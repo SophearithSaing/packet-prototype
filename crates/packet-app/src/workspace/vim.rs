@@ -79,9 +79,11 @@ impl Workspace {
         }
     }
 
-    pub(crate) fn vim_focused(&self, w: &Window, cx: &App) -> bool {
+    pub(crate) fn vim_origin(&self, w: &Window, cx: &App) -> Option<gpui::FocusHandle> {
         self.current_vim()
-            .is_some_and(|v| v.read(cx).focused(w, cx))
+            .map(|v| v.read(cx))
+            .filter(|v| v.focused(w, cx))
+            .map(|v| v.editor.focus_handle(cx))
     }
 
     pub(super) fn listen_vim(cx: &mut Context<Self>) -> Subscription {

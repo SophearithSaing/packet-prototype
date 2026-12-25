@@ -73,7 +73,7 @@ impl Shell {
             });
             RequestSearch {
                 shell,
-                origin: window.focused(cx),
+                origin: self.overlay_origin(window, cx),
                 scope: cx.focus_handle(),
                 list: cx.focus_handle(),
                 query: query.clone(),

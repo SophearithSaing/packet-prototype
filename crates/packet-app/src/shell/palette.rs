@@ -15,6 +15,7 @@ enum Choice {
     History,
     Settings,
     Shortcuts,
+    Vim,
     Collection,
     Import,
     Export,
@@ -113,7 +114,7 @@ impl Shell {
             });
             Palette {
                 shell,
-                origin: window.focused(cx),
+                origin: self.overlay_origin(window, cx),
                 query: query.clone(),
                 scope: cx.focus_handle(),
                 items: self.suggestions(cx),
@@ -228,6 +229,20 @@ impl Shell {
         );
         add(Explorer, "Toggle collections", &ToggleExplorer, editor);
         add(Save, "Save request", &SaveRequest, request);
+        rows.push(Suggestion {
+            choice: Vim,
+            name: if self.library.preferences.vim {
+                "Disable Vim mode"
+            } else {
+                "Enable Vim mode"
+            }
+            .into(),
+            detail: String::new(),
+            hint: String::new(),
+            group: "More actions",
+            disabled: None,
+            method: None,
+        });
         if !results
             && !history
             && self
@@ -379,6 +394,15 @@ impl Shell {
             Cookies => self.cookies(w, cx),
             History => self.show_history(w, cx),
             Settings | Shortcuts => self.settings(choice == Shortcuts, w, cx),
+            Vim => {
+                let mut next = self.library.clone();
+                next.preferences.vim = !next.preferences.vim;
+                self.write(next, w, cx, |s, result, _, _| {
+                    if result.is_err() {
+                        s.error = Some("Could not save Vim mode. Try again.");
+                    }
+                });
+            }
             Collection => self.form(Item::Collection, None, w, cx),
             Import => self.import_collection(w, cx),
             Export => self.export_collection(w, cx),

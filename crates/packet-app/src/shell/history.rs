@@ -285,7 +285,7 @@ impl Shell {
             },
         )
         .detach();
-        let origin = window.focused(cx);
+        let origin = self.overlay_origin(window, cx);
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         self.history = Some(Page {

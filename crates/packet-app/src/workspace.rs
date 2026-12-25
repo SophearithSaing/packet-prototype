@@ -396,11 +396,12 @@ impl Workspace {
         });
     }
 
-    pub fn focus_groups(&self, cx: &App) -> Vec<gpui::FocusHandle> {
+    pub fn focus_groups(&self, window: &Window, cx: &App) -> Vec<gpui::FocusHandle> {
         let mut groups = vec![self.url.focus_handle(cx)];
         let case = &self.payloads[self.active];
         if !self.expanded {
             groups.push(match self.table.page {
+                _ if self.vim_origin(window, cx).is_some() => window.focused(cx).unwrap(),
                 fields::Page::Body => case.body.focus_handle(cx),
                 fields::Page::Auth => self.auth_panel.focus.clone(),
                 _ => self.table.focus(cx),
@@ -829,7 +830,7 @@ impl Render for Workspace {
                         )
                     }),
             )
-            .child(if self.vim_focused(window, cx) {
+            .child(if self.vim_origin(window, cx).is_some() {
                 self.current_vim()
                     .unwrap()
                     .read(cx)

@@ -301,6 +301,109 @@ mod tests {
     use gpui_component::Root;
 
     #[gpui::test]
+    fn vim_preference_and_write_command_keep_save_and_send_separate(cx: &mut TestAppContext) {
+        use gpui::Focusable;
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            bind_keys(cx);
+            crate::workspace::bind_keys(cx);
+        });
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("db");
+        let (mut db, mut library) = Store::open(&path).unwrap();
+        let entry = Entry::new(
+            "Orders",
+            None,
+            Kind::Request(Request::new(Method::Post, "http://localhost".into()).into()),
+        );
+        library.active = Some(entry.id);
+        library.tabs.push(entry.id);
+        library.upsert(entry);
+        let primary = if cfg!(target_os = "macos") {
+            "cmd"
+        } else {
+            "ctrl"
+        };
+        library.preferences.send_key = Some(format!("{primary}-8"));
+        library.preferences.review_key = Some(format!("{primary}-9"));
+        db.save(&library).unwrap();
+        let mut page = None;
+        let (_, cx) = cx.add_window_view(|w, cx| {
+            let shell = cx.new(|cx| {
+                let mut shell = Shell::empty(false, cx);
+                shell.loaded(Store::open(&path), w, cx);
+                shell
+            });
+            page = Some(shell.clone());
+            Root::new(shell, w, cx)
+        });
+        let page = page.unwrap();
+        let saved = || Store::open(&path).unwrap().1;
+        let body = cx.update(|w, cx| {
+            w.activate_window();
+            page.read(cx).drafts[0].editor.read(cx).payloads[0]
+                .body
+                .clone()
+        });
+        cx.simulate_keystrokes("alt-1");
+        cx.simulate_input("123");
+        cx.simulate_keystrokes(&format!("{primary}-k"));
+        cx.simulate_input("enable vim");
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert!(saved().preferences.vim);
+        assert!(
+            saved().entries[0].request().unwrap().cases[0]
+                .body
+                .is_empty()
+        );
+        cx.update(|w, cx| {
+            assert!(body.focus_handle(cx).is_focused(w));
+            assert_eq!(body.read(cx).value().as_ref(), "123");
+        });
+        cx.simulate_keystrokes("0 d f6 shift-f6 l");
+        cx.update(|w, cx| {
+            assert!(body.focus_handle(cx).is_focused(w));
+            assert_eq!(body.read(cx).value().as_ref(), "123");
+            assert_eq!(body.read(cx).cursor(), 1);
+        });
+        cx.simulate_keystrokes(&format!(": {primary}-8 {primary}-9 w enter"));
+        cx.run_until_parked();
+        assert_eq!(saved().entries[0].request().unwrap().cases[0].body, "123");
+        cx.update(|w, cx| {
+            assert!(!w.has_active_dialog(cx));
+            assert!(page.read(cx).client.get().is_none());
+        });
+        cx.simulate_keystrokes(&format!("d {primary}-/"));
+        cx.update(|w, cx| assert!(w.has_active_dialog(cx)));
+        cx.simulate_keystrokes("escape escape l");
+        cx.update(|_, cx| assert_eq!(body.read(cx).value().as_ref(), "123"));
+        for overlay in ["k", "p"] {
+            cx.simulate_keystrokes(&format!("/ x {primary}-{overlay}"));
+            cx.update(|w, cx| assert!(w.has_active_dialog(cx)));
+            cx.simulate_keystrokes("d d escape");
+            cx.update(|w, cx| {
+                assert!(body.focus_handle(cx).is_focused(w));
+                assert_eq!(body.read(cx).value().as_ref(), "123");
+            });
+        }
+        cx.simulate_keystrokes(&format!("{primary}-, tab tab tab space"));
+        cx.simulate_event(gpui::KeyUpEvent {
+            keystroke: gpui::Keystroke::parse("space").unwrap(),
+        });
+        assert!(saved().preferences.vim);
+        cx.simulate_keystrokes(&format!("{primary}-s"));
+        cx.run_until_parked();
+        assert!(!saved().preferences.vim);
+        cx.simulate_input("dd");
+        cx.update(|w, cx| {
+            assert!(body.focus_handle(cx).is_focused(w));
+            assert_eq!(body.read(cx).value().as_ref(), "12dd3");
+            assert!(page.read(cx).client.get().is_none());
+        });
+    }
+
+    #[gpui::test]
     fn settings_rebind_and_restore_without_dispatch(cx: &mut TestAppContext) {
         cx.update(|cx| {
             gpui_component::init(cx);
@@ -357,7 +460,7 @@ mod tests {
         });
         cx.simulate_keystrokes(&key(","));
         cx.update(|w, cx| assert!(w.has_active_dialog(cx)));
-        cx.simulate_keystrokes("right tab right tab tab enter");
+        cx.simulate_keystrokes("right tab right tab tab tab enter");
         cx.simulate_event(gpui::KeyUpEvent {
             keystroke: gpui::Keystroke::parse("enter").unwrap(),
         });
