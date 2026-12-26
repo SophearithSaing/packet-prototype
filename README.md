@@ -17,7 +17,34 @@ Install the build dependencies:
 sudo apt install build-essential pkg-config libfontconfig-dev libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev
 ```
 
-Build the release executable and launch it from a graphical desktop:
+To install Packet for your account, run this from the repository root with
+Python 3.8 or later, **without sudo**:
+
+```sh
+python3 linux/install.py
+```
+
+Search for **Packet** in the applications menu. Right-click its icon to pin
+it to your dock. You can also launch it with `~/.local/bin/packet` or just
+`packet` if `~/.local/bin` is on your `PATH`.
+
+The installer builds the release executable and copies it to `~/.local/bin`.
+It installs `applications/Packet.desktop`, `icons/hicolor/scalable/apps/Packet.svg`
+and license files and checksums in `doc/packet/` under `$XDG_DATA_HOME`
+(default `~/.local/share`). The launcher works outside the repository.
+
+To update, rerun the install command and restart Packet. To uninstall:
+
+```sh
+python3 linux/install.py --uninstall
+```
+
+Use the same account and data directory for both commands. If the installer
+finds a conflicting or modified file, it stops and shows the path. Move that
+file aside before retrying. Removing Packet keeps your workspace, settings,
+history and stored credentials.
+
+To run directly from a checkout without installing:
 
 ```sh
 cargo build --release --locked
@@ -308,6 +335,15 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
+
+On Linux, test installation, upgrades and removal in temporary directories:
+
+```sh
+python3 -B linux/test_install.py
+```
+
+The tests also validate the generated launcher when `desktop-file-validate`
+is available (Ubuntu package `desktop-file-utils`).
 
 To exercise the native credential store, run these checks separately. The
 first creates and removes a disposable test credential. The second simulates

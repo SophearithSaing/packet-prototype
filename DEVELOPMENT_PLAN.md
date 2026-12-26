@@ -132,6 +132,13 @@ Screens: [Vim mode](packet-handoff/source/screens/vim/notes.md) · [Settings](pa
 
 **Exit:** Change a quoted value with `ci"`, undo it in one step, switch payloads mid-command and verify independent editor state. Test `:w`, search, focus changes and ordinary typing with Vim disabled. No Vim command sends a request. Complete a keyboard-only walkthrough of all 17 screens.
 
+### 10. Install Packet on the Linux desktop
+
+- Build the locked release executable and install it for the current user without sudo. Use the supplied launcher icon and match the desktop entry to the GPUI window on Wayland and X11.
+- Support updates and removal without touching saved requests, settings, credentials or unrelated files.
+
+**Exit:** Validate the desktop entry and icon, launch from the desktop outside the checkout, save and reopen a request, then verify that updating and uninstalling preserve the workspace.
+
 ## Verification throughout development
 
 - **Layout:** Compare at 1440 × 900 logical pixels against the 3× exports. Start with a 56 px toolbar, 264 px explorer, 44 px request tabs and 36 px footer. Keep native title controls, 1 px dividers and wider resize hit areas. Collapse the explorer below 1180 px; stack editors below 940 px. Scroll results horizontally when 420 px per pane cannot fit. Test both sides of each breakpoint.

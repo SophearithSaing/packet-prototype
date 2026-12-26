@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Packet
+GenericName=HTTP Client
+Comment=Build and send HTTP requests and compare responses
+Exec=packet
+Icon=Packet
+Terminal=false
+StartupWMClass=Packet
+Categories=Development;
+Keywords=HTTP;HTTPS;API;REST;JSON;
