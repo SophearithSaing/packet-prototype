@@ -11,9 +11,18 @@ From the download folder, install the version you downloaded:
 sudo apt install ./packet_0.1.0_amd64.deb
 ```
 
+## Install on Windows (x64)
+
+Install [Rust](https://rustup.rs/) and [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with **Desktop development with C++** and the Windows SDK.
+From the repository root, run in PowerShell:
+
+```powershell
+cargo install --locked --path crates/packet-app
+```
+
 ## Run
 
-Open **Packet** from the applications menu or run `packet` in a terminal.
+Run `packet` in a terminal on either platform. On Linux, you can also open **Packet** from the applications menu.
 Try `packet --demo` for an offline example that leaves your workspace untouched.
 
 ## Send your first request
