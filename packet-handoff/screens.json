@@ -120,11 +120,26 @@
       "notes": "source/screens/jwt/notes.md"
     },
     {
+      "id": "captures",
+      "name": "Capture response values",
+      "group": "Editor states",
+      "status": "draft",
+      "image": "images/08-captures.png",
+      "width": 4320,
+      "height": 2700,
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "source": "source/screens/captures/screen.html",
+      "notes": "source/screens/captures/notes.md"
+    },
+    {
       "id": "history",
       "name": "Request history",
       "group": "Editor states",
       "status": "draft",
-      "image": "images/08-history.png",
+      "image": "images/09-history.png",
       "width": 4320,
       "height": 2700,
       "viewport": {
@@ -139,7 +154,7 @@
       "name": "Command palette",
       "group": "Overlays",
       "status": "draft",
-      "image": "images/09-palette.png",
+      "image": "images/10-palette.png",
       "width": 4320,
       "height": 2700,
       "viewport": {
@@ -154,7 +169,7 @@
       "name": "Environment picker",
       "group": "Overlays",
       "status": "draft",
-      "image": "images/10-targets.png",
+      "image": "images/11-targets.png",
       "width": 4320,
       "height": 2700,
       "viewport": {
@@ -169,7 +184,7 @@
       "name": "Search requests",
       "group": "Overlays",
       "status": "draft",
-      "image": "images/11-search.png",
+      "image": "images/12-search.png",
       "width": 4320,
       "height": 2700,
       "viewport": {
@@ -184,7 +199,7 @@
       "name": "Import collection",
       "group": "Overlays",
       "status": "draft",
-      "image": "images/12-import-collection.png",
+      "image": "images/13-import-collection.png",
       "width": 4320,
       "height": 2700,
       "viewport": {
@@ -199,7 +214,7 @@
       "name": "Export collection",
       "group": "Overlays",
       "status": "draft",
-      "image": "images/13-export-collection.png",
+      "image": "images/14-export-collection.png",
       "width": 4320,
       "height": 2700,
       "viewport": {
@@ -214,7 +229,7 @@
       "name": "Environment manager",
       "group": "Overlays",
       "status": "draft",
-      "image": "images/14-environments.png",
+      "image": "images/15-environments.png",
       "width": 4320,
       "height": 2700,
       "viewport": {
@@ -229,7 +244,7 @@
       "name": "Cookie manager",
       "group": "Overlays",
       "status": "draft",
-      "image": "images/15-cookies.png",
+      "image": "images/16-cookies.png",
       "width": 4320,
       "height": 2700,
       "viewport": {
@@ -244,7 +259,7 @@
       "name": "Create request",
       "group": "Overlays",
       "status": "draft",
-      "image": "images/16-create.png",
+      "image": "images/17-create.png",
       "width": 4320,
       "height": 2700,
       "viewport": {
@@ -259,7 +274,7 @@
       "name": "Settings",
       "group": "Overlays",
       "status": "draft",
-      "image": "images/17-settings.png",
+      "image": "images/18-settings.png",
       "width": 4320,
       "height": 2700,
       "viewport": {

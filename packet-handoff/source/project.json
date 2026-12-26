@@ -99,6 +99,15 @@
       "status": "draft"
     },
     {
+      "id": "captures",
+      "name": "Capture response values",
+      "group": "Editor states",
+      "entry": "screens/captures/screen.html",
+      "styles": ["screens/captures/screen.css"],
+      "notes": "screens/captures/notes.md",
+      "status": "draft"
+    },
+    {
       "id": "history",
       "name": "Request history",
       "group": "Editor states",

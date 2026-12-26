@@ -1,6 +1,6 @@
 # Packet
 
-Packet is a desktop HTTP client for developers and QA engineers who switch between saved requests, test data and deployments. These seventeen static mockups propose a GPUI desktop interface at 1440 × 900 logical pixels.
+Packet is a desktop HTTP client for developers and QA engineers who switch between saved requests, test data and deployments. These eighteen static mockups propose a GPUI desktop interface at 1440 × 900 logical pixels.
 
 ## Screen map
 
@@ -15,6 +15,7 @@ Packet is a desktop HTTP client for developers and QA engineers who switch betwe
 | Edit a body or JWT payload with Vim keys    | Settings → Keyboard or ⌘K    | [Vim mode](screens/vim/notes.md)                        |
 | Change credentials                          | Auth tab                     | [Authentication](screens/auth/notes.md)                 |
 | Sign a token from a secret and JSON claims  | Auth → JWT                   | [Generate JWT](screens/jwt/notes.md)                    |
+| Save a response field to a variable         | Captures tab                 | [Capture response values](screens/captures/notes.md)    |
 | Edit query and header rows                  | Params or Headers tab        | [Parameters and headers](screens/fields/notes.md)       |
 | Inspect a previous send                     | History tab                  | [Request history](screens/history/notes.md)             |
 | Search or run an action                     | ⌘K                           | [Command palette](screens/palette/notes.md)             |
@@ -32,6 +33,7 @@ Packet is a desktop HTTP client for developers and QA engineers who switch betwe
 4. **Move collections.** Import and export Postman Collection v2.1 JSON and OpenAPI 3.0/3.1 JSON or YAML. The preview reports unsupported items. OpenAPI can carry named body examples; Postman exports can split payloads into separate requests. Exclude credentials and generated tokens.
 5. **Sign JWTs.** In `jwt`, configure an HMAC algorithm, a signing secret and a JSON claims object. The intended GPUI client signs locally for each destination. Keep JWT claims separate from the HTTP request body. The mockups use masked fixtures.
 6. **Use Vim keys.** Enable Vim mode in Settings → Keyboard or the command palette. Start in Normal, press `i` to insert or `v` to select, and Escape to return to Normal. F6 changes panes. `:w` saves the request; ⌘Enter sends it.
+7. **Reuse a response value.** In `captures`, enter `data.access_token`, choose the `api_token` secret and save the Sign in request. Each successful sign-in updates only the responding environment. Preview order already references `{{api_token}}` in `auth`.
 
 See [editor behavior](screens/request/notes.md) and [environment responses](screens/responses/notes.md) for shortcuts, validation, failures and secret handling. Example responses are fixtures; these previews make no network calls.
 

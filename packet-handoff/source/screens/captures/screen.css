@@ -1,0 +1,8 @@
+[data-screen="captures"] .capture .source {
+  display: grid;
+  grid-template-columns: 144px 1fr;
+  gap: var(--ds-space-3);
+}
+[data-screen="captures"] .capture .input {
+  height: 38px;
+}

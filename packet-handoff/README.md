@@ -2,7 +2,7 @@
 
 This is a static design, not a working application. Status: draft.
 
-- images/: 17 registered app screen references at 3× native resolution, preserving each screen's authored appearance.
+- images/: 18 registered app screen references at 3× native resolution, preserving each screen's authored appearance.
 - design-system/colors-<mode>.png and components-<mode>.png: palettes and baseline component specimens for every registered mode (light), regardless of the viewer's selected mode. Baseline specimens are not app-specific component documentation.
 - design-system/brand-<mode>.png: brand identity specimen, separate from app screens. Original artwork and usage guide are in source/design-system/; structured metadata is in specification.json → brandIdentity.
 - design-system/colors.png: default-mode (light) palette for compatibility.
