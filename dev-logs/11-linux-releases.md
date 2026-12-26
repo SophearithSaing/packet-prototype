@@ -1,6 +1,6 @@
 # 11 — Linux releases
 
-Status: In progress
+Status: Completed
 
 **Problem:** A system package and a local installation could ship different desktop files or miss required libraries.
 

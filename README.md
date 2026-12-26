@@ -386,7 +386,7 @@ run the checks above and test the package. With GitHub CLI authenticated,
 tag that commit and publish it, replacing `vX.Y.Z` with the actual version:
 
 ```sh
-git tag vX.Y.Z
+git tag -a vX.Y.Z -m "Release Packet vX.Y.Z"
 git push origin refs/tags/vX.Y.Z
 python3 linux/package.py --publish
 ```
