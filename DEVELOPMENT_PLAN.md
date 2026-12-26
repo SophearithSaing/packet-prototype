@@ -139,6 +139,13 @@ Screens: [Vim mode](packet-handoff/source/screens/vim/notes.md) · [Settings](pa
 
 **Exit:** Validate the desktop entry and icon, launch from the desktop outside the checkout, save and reopen a request, then verify that updating and uninstalling preserve the workspace.
 
+### 11. Distribute a Linux package through GitHub Releases
+
+- Build a versioned `amd64` Debian package for Ubuntu 24.04 and Zorin OS 18 with the release executable, launcher, icon, licenses and runtime dependencies.
+- Attach the package to a matching GitHub release with short **Changes** and **Fixes** bullet lists. Keep publishing separate from local builds.
+
+**Exit:** Check dependency resolution, installation, launch, upgrade and removal with an isolated workspace. Verify the release tag, notes and downloaded package against the local build.
+
 ## Verification throughout development
 
 - **Layout:** Compare at 1440 × 900 logical pixels against the 3× exports. Start with a 56 px toolbar, 264 px explorer, 44 px request tabs and 36 px footer. Keep native title controls, 1 px dividers and wider resize hit areas. Collapse the explorer below 1180 px; stack editors below 940 px. Scroll results horizontally when 420 px per pane cannot fit. Test both sides of each breakpoint.

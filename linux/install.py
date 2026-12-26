@@ -93,6 +93,17 @@ def publish(files, binary, manifest):
             temp.replace(path)
 
 
+def desktop_assets(data):
+    docs = data / "doc/packet"
+    return {
+        docs / "Inter-OFL.txt": DESIGN / "fonts/Inter-OFL.txt",
+        docs / "JetBrains-Mono-LICENSE.txt": DESIGN / "fonts/JetBrains-Mono-LICENSE.txt",
+        docs / "Material-Symbols-LICENSE.txt": DESIGN / "icons/LICENSE.txt",
+        docs / "schemas-LICENSE.txt": ROOT / "crates/packet-services/schemas/LICENSE",
+        data / "icons/hicolor/scalable/apps/Packet.svg": DESIGN / "brand/app-icon.svg",
+    }
+
+
 def install(remove):
     home = Path.home()
     if not home.is_absolute():
@@ -108,15 +119,7 @@ def install(remove):
     if remove and not manifest.exists() and not manifest.is_symlink():
         print("No local Packet installation found.")
         return
-    files = {
-        binary: None,
-        docs / "Inter-OFL.txt": DESIGN / "fonts/Inter-OFL.txt",
-        docs / "JetBrains-Mono-LICENSE.txt": DESIGN / "fonts/JetBrains-Mono-LICENSE.txt",
-        docs / "Material-Symbols-LICENSE.txt": DESIGN / "icons/LICENSE.txt",
-        docs / "schemas-LICENSE.txt": ROOT / "crates/packet-services/schemas/LICENSE",
-        theme / "scalable/apps/Packet.svg": DESIGN / "brand/app-icon.svg",
-        desktop: None,
-    }
+    files = {binary: None, **desktop_assets(data), desktop: None}
     if remove:
         check_files(files, manifest)
         for path in reversed(files):

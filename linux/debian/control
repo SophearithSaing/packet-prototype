@@ -1,0 +1,14 @@
+Source: packet
+Section: devel
+Priority: optional
+Maintainer: SophearithSaing <45601533+SophearithSaing@users.noreply.github.com>
+Homepage: https://github.com/SophearithSaing/packet-prototype
+
+Package: packet
+Architecture: amd64
+Depends: ${shlibs:Depends}, libfontconfig1, libvulkan1, libwayland-client0, libwayland-egl1, hicolor-icon-theme
+Recommends: mesa-vulkan-drivers | vulkan-icd, librsvg2-common, xdg-desktop-portal
+Suggests: gnome-keyring
+Description: keyboard-first desktop HTTP client
+ Build and send requests, switch between payloads and compare responses
+ across environments. Import and export Postman and OpenAPI collections.

@@ -345,6 +345,22 @@ python3 -B linux/test_install.py
 The tests also validate the generated launcher when `desktop-file-validate`
 is available (Ubuntu package `desktop-file-utils`).
 
+### Build a Debian package
+
+On Ubuntu 24.04 or Zorin OS 18 (amd64), install `dpkg-dev`, `binutils`
+and `desktop-file-utils` alongside the Linux build dependencies. Run:
+
+```sh
+python3 linux/package.py
+```
+
+The package appears in `target/debian/`. The builder uses the Cargo
+workspace version, the corresponding notes in `releases/vX.Y.Z.md` and
+the native system libraries. Build on the oldest supported distribution
+to keep the required glibc version compatible.
+
+### Credential store checks
+
 To exercise the native credential store, run these checks separately. The
 first creates and removes a disposable test credential. The second simulates
 a missing Secret Service on Linux.

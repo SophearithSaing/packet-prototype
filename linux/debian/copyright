@@ -1,0 +1,10 @@
+Packet
+Source: https://github.com/SophearithSaing/packet-prototype
+
+Packet's source repository does not specify a redistribution license.
+
+The following notices for bundled assets are installed in /usr/share/doc/packet:
+  Inter: Inter-OFL.txt
+  JetBrains Mono: JetBrains-Mono-LICENSE.txt
+  Material Symbols: Material-Symbols-LICENSE.txt
+  OpenAPI schemas: schemas-LICENSE.txt
