@@ -356,11 +356,7 @@ impl Workspace {
                     .font_family(MONO)
                     .text_size(px(12.))
                     .text_color(rgb(MUTED))
-                    .child(format!(
-                        "{} ms  ·  {} B",
-                        reply.elapsed_ms,
-                        reply.data.len()
-                    )),
+                    .child(format!("{} ms  ·  {} B", reply.elapsed_ms, reply.bytes())),
             )
             .child(
                 control("expand", Command::Expand)
@@ -460,6 +456,10 @@ impl Response {
             .child(
                 metadata()
                     .child(div().min_w_0().truncate().child(reply.media_type.clone()))
+                    .when(reply.captures.masked > 0, |row| {
+                        row.child(icon('\u{e899}'))
+                            .child(format!("{} masked", reply.captures.masked))
+                    })
                     .child(
                         control("wrap", Command::Wrap)
                             .child(icon('\u{e25b}'))

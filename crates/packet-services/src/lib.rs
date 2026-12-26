@@ -1,4 +1,5 @@
 //! Workspace storage, credential access and HTTP execution.
+pub mod captures;
 pub mod cookies;
 pub mod credentials;
 pub mod export;
@@ -28,6 +29,8 @@ pub struct HttpClient {
 }
 
 pub struct Prepared {
+    capture: Option<packet_core::CaptureRule>,
+    refresh_warning: Option<String>,
     signer: Option<packet_core::JwtSigner>,
     timeout: Duration,
     redirects: bool,
@@ -43,6 +46,7 @@ pub struct Prepared {
 pub struct Authorized(Prepared);
 
 pub struct Reply {
+    pub captures: captures::Captures,
     pub status: String,
     pub elapsed_ms: u128,
     pub media_type: String,
@@ -51,6 +55,10 @@ pub struct Reply {
 }
 
 impl Reply {
+    pub fn bytes(&self) -> usize {
+        self.captures.original_bytes.unwrap_or(self.data.len())
+    }
+
     pub fn text(&self) -> Option<&str> {
         if self
             .media_type
@@ -117,6 +125,15 @@ impl Prepared {
             return Err("Verify the history draft’s target in the editor before sending.");
         }
         request.safe_to_store()?;
+        if let Some(rule) = &request.fields.capture {
+            rule.destination(target.environment)?;
+        }
+        let refresh_warning = target
+            .environment
+            .filter(|env| env.captures.values().any(|s| s.failed))
+            .map(|env| env.preview(request, inherited, "preview"))
+            .transpose()?
+            .and_then(|p| p.refresh_warning);
         let url = target.destination(&request.url)?;
         let local = loopback(&url);
         if url.scheme() != "https" && !local {
@@ -169,7 +186,14 @@ impl Prepared {
                 .get_or_insert_default()
                 .push_str(" TLS verification is off for this local origin.");
         }
+        if let Some(warning) = &refresh_warning {
+            confirmation
+                .get_or_insert_default()
+                .push_str(&format!(" {warning}"));
+        }
         Ok(Self {
+            capture: request.fields.capture.clone(),
+            refresh_warning,
             signer,
             timeout: Duration::from_secs(network.timeout.into()),
             redirects,
@@ -397,13 +421,16 @@ async fn execute(http: Client, request: Prepared) -> Result<Reply, &'static str>
         }
         data.extend_from_slice(&chunk);
     }
-    Ok(Reply {
+    let mut reply = Reply {
+        captures: Default::default(),
         status,
         elapsed_ms: started.elapsed().as_millis(),
         media_type,
         data,
         headers,
-    })
+    };
+    captures::process(&mut reply, request.capture.as_ref());
+    Ok(reply)
 }
 
 #[cfg(test)]

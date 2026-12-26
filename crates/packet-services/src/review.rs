@@ -241,7 +241,14 @@ impl Review {
                 } else {
                     ""
                 };
-                format!("{label}{} ({origin}){tls}", dest.name)
+                let stale = row
+                    .prepared
+                    .as_ref()
+                    .and_then(|p| p.refresh_warning.as_deref())
+                    .unwrap_or("");
+                format!("{label}{} ({origin}){tls} {stale}", dest.name)
+                    .trim_end()
+                    .to_owned()
             })
             .collect::<Vec<_>>()
             .join(", ");

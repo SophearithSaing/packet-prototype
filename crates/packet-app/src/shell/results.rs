@@ -414,11 +414,7 @@ impl Shell {
                         div()
                             .font_family(MONO)
                             .text_color(rgb(MUTED))
-                            .child(format!(
-                                "{} ms  ·  {} B",
-                                reply.elapsed_ms,
-                                reply.data.len()
-                            )),
+                            .child(format!("{} ms  ·  {} B", reply.elapsed_ms, reply.bytes())),
                     ),
             );
             response.content(header, true, control)

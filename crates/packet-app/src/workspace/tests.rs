@@ -199,6 +199,7 @@ fn switching_environments_preserves_each_result_and_marks_only_changed_targets(
     cx.update(|window, cx| {
         workspace.update(cx, |view, cx| {
             let reply = |text: &str| packet_services::Reply {
+                captures: Default::default(),
                 status: "200 OK".into(),
                 elapsed_ms: 1,
                 media_type: "text/plain".into(),
@@ -360,6 +361,7 @@ fn local_post_returns_to_the_original_case(cx: &mut TestAppContext) {
     cx.simulate_input("4");
     cx.simulate_keystrokes("alt-1");
     tx.try_send(Ok(packet_services::Reply {
+        captures: Default::default(),
         status: "200 OK".into(),
         media_type: "application/json".into(),
         elapsed_ms: 1,
@@ -504,6 +506,7 @@ fn inspect_and_copy_original_without_sending_or_editing(cx: &mut TestAppContext)
         workspace.update(cx, |view, cx| {
             view.payloads[1].set_response(
                 packet_services::Reply {
+                    captures: Default::default(),
                     status: "422 Unprocessable Entity".into(),
                     elapsed_ms: 12,
                     media_type: "application/json".into(),
@@ -580,6 +583,7 @@ fn scrolling_a_large_read_only_response_keeps_request_editable(cx: &mut TestAppC
             let case = &mut workspace.payloads[1];
             case.set_response(
                 packet_services::Reply {
+                    captures: Default::default(),
                     status: "200 OK".into(),
                     elapsed_ms: 12,
                     media_type: "text/plain".into(),

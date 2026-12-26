@@ -621,6 +621,7 @@ impl Target<'_> {
 /// Build display data from the template. The preview never reads a credential
 /// or copies a value from a resolved header, query or body.
 pub struct Preview {
+    pub refresh_warning: Option<String>,
     pub url: Url,
     pub headers: Vec<(String, String)>,
     pub body: String,
@@ -645,6 +646,7 @@ impl Environment {
             credentials: &Mask,
         };
         let mut variables = Vec::new();
+        let mut stale = Vec::new();
         let mut record = |text: &str| -> Check<()> {
             walk_template(text, |_, name| {
                 let kind = match target.variable(name)? {
@@ -654,6 +656,9 @@ impl Environment {
                 let label = format!("{name} ({kind})");
                 if !variables.contains(&label) {
                     variables.push(label);
+                    if self.captures.get(name).is_some_and(|status| status.failed) {
+                        stale.push(name.to_string());
+                    }
                 }
                 Ok(())
             })?;
@@ -727,6 +732,12 @@ impl Environment {
             }
         }
         Ok(Preview {
+            refresh_warning: (!stale.is_empty()).then(|| {
+                format!(
+                    "Last capture failed. Use the previous value for {}?",
+                    stale.join(", ")
+                )
+            }),
             url,
             headers,
             body,

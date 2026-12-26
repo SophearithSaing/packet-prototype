@@ -85,6 +85,7 @@ fn review_and_default_cancel_never_start_http(cx: &mut TestAppContext) {
 
 fn reply(status: &str, body: &str) -> Reply {
     Reply {
+        captures: Default::default(),
         status: status.into(),
         elapsed_ms: 5,
         media_type: "application/json".into(),

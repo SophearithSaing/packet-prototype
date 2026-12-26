@@ -131,6 +131,7 @@ fn history_search_and_exports_exclude_signing_material_and_generated_tokens() {
         .finish(
             &store.history,
             &Ok(Reply {
+                captures: Default::default(),
                 status: "200 OK".into(),
                 elapsed_ms: 2,
                 media_type: "application/json".into(),

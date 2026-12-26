@@ -30,6 +30,7 @@ pub fn cases(window: &mut Window, cx: &mut Context<Workspace>) -> Vec<Payload> {
     let body = include_str!("../assets/preview-order.json").trim_end();
     cases[1].set_response(
         packet_services::Reply {
+            captures: Default::default(),
             status: "200 OK".into(),
             elapsed_ms: 184,
             media_type: "application/json".into(),

@@ -209,7 +209,7 @@ impl Capture {
             Ok(reply) => {
                 row.elapsed_ms = reply.elapsed_ms;
                 row.status = reply.status.clone();
-                row.bytes = reply.data.len();
+                row.bytes = reply.bytes();
                 row.media_type = match reply.media_type.as_str() {
                     "application/json" | "text/plain" | "text/html" | "application/xml" => {
                         reply.media_type.clone()
@@ -356,6 +356,7 @@ mod tests {
         .authorize(false)
         .unwrap();
         let result = Ok(Reply {
+            captures: Default::default(),
             status: "422 Unprocessable Content".into(),
             elapsed_ms: 5,
             media_type: "application/json".into(),

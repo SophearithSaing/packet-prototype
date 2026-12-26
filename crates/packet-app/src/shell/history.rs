@@ -214,6 +214,7 @@ impl Page {
             headers.push(("Content-Type".into(), case.format.content_type().into()));
         }
         let request = Reply {
+            captures: Default::default(),
             status: String::new(),
             elapsed_ms: 0,
             media_type: case.format.content_type().into(),
@@ -221,6 +222,7 @@ impl Page {
             data: case.body.as_bytes().to_vec(),
         };
         let response = Reply {
+            captures: Default::default(),
             status: row.status.clone(),
             elapsed_ms: row.elapsed_ms,
             media_type: row.media_type.clone(),
