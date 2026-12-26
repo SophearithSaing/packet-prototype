@@ -40,6 +40,12 @@ fn sample() -> (Library, Id) {
         Field::new("Authorization", "Bearer private-auth"),
         Field::new("X-Account", "{{account}}"),
     ]);
+    req.fields.capture = Some(packet_core::CaptureRule {
+        source: packet_core::CaptureSource::Json,
+        field: "private-path".into(),
+        variable: "private-destination".into(),
+        secret: true,
+    });
     req.cases[0].body =
         r#"{"sku":"A","password":"private-password","nested":[{"private_key":"private-key"}]}"#
             .into();
@@ -83,7 +89,7 @@ fn roundtrip(target: Target) -> (serde_json::Value, Library) {
         "{}",
         doc.text
     );
-    assert!(!doc.warnings.is_empty());
+    assert!(doc.warnings.iter().any(|w| w.contains("capture rules")));
     for key in [
         "store",
         "auth_token",
@@ -106,6 +112,12 @@ fn roundtrip(target: Target) -> (serde_json::Value, Library) {
     let (lib, _) = preview
         .prepare(&Library::default(), "Reimport", None)
         .unwrap();
+    assert!(
+        lib.entries
+            .iter()
+            .filter_map(Entry::request)
+            .all(|r| r.fields.capture.is_none())
+    );
     let json = if matches!(target, Target::OpenApi { yaml: true, .. }) {
         serde_saphyr::from_str(&doc.text).unwrap()
     } else {

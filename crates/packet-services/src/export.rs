@@ -149,6 +149,11 @@ impl Collection {
                     continue;
                 }
                 let mut req = saved.clone();
+                if req.fields.capture.take().is_some() {
+                    output
+                        .warnings
+                        .insert("Response capture rules are local and will be omitted.");
+                }
                 if matches!(target, Target::Postman { active_only: true }) {
                     req.cases.retain(|c| c.id == req.selected);
                 }

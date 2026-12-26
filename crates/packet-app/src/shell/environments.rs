@@ -184,6 +184,7 @@ struct Manager {
 }
 
 struct DraftEnv {
+    original: Environment,
     id: Id,
     name: Entity<InputState>,
     production: bool,
@@ -255,6 +256,7 @@ impl DraftEnv {
             })
             .collect();
         Self {
+            original: env.clone(),
             id: env.id,
             name: input(&env.name, "Environment name", false, window, cx),
             production: env.production,
@@ -263,7 +265,7 @@ impl DraftEnv {
     }
 
     fn model(&self, cx: &App, writes: &mut Vec<(Id, Id, String)>) -> Environment {
-        let variables = self
+        let variables: Vec<_> = self
             .rows
             .iter()
             .map(|row| {
@@ -283,7 +285,15 @@ impl DraftEnv {
                 }
             })
             .collect();
+        let mut captures = self.original.captures.clone();
+        captures.retain(|name, _| {
+            self.original
+                .variables
+                .iter()
+                .any(|v| &v.name == name && variables.contains(v))
+        });
         Environment {
+            captures,
             id: self.id,
             name: self.name.read(cx).value().trim().into(),
             production: self.production,
@@ -617,6 +627,19 @@ impl Manager {
                                         "Text"
                                     })
                                     .on_click(cx.listener(move |view, _, window, cx| {
+                                        let draft = &view.drafts[view.index];
+                                        if draft.rows[i].secret.is_some_and(|key| {
+                                            draft
+                                                .original
+                                                .variables
+                                                .iter()
+                                                .any(|var| var.value == Value::Secret(key))
+                                        }) {
+                                            view.error =
+                                                Some("Existing secrets cannot be changed to Text.");
+                                            cx.notify();
+                                            return;
+                                        }
                                         let row = &mut view.drafts[view.index].rows[i];
                                         let secret = row.secret.is_none();
                                         row.secret = secret.then(Id::new_v4);

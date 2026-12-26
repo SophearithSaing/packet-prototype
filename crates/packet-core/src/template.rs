@@ -22,6 +22,8 @@ pub struct Variable {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Environment {
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub captures: std::collections::BTreeMap<String, CaptureStatus>,
     pub id: Id,
     pub name: String,
     pub production: bool,
@@ -31,6 +33,7 @@ pub struct Environment {
 impl Environment {
     pub fn new(name: &str) -> Self {
         Self {
+            captures: Default::default(),
             id: Id::new_v4(),
             name: name.trim().into(),
             production: false,
@@ -177,6 +180,8 @@ impl Field {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Fields {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub capture: Option<CaptureRule>,
     pub params: Vec<Field>,
     pub headers: Vec<Field>,
     pub auth: Auth,
@@ -543,7 +548,16 @@ impl Target<'_> {
             }
             let secret = self.credential(auth)?;
             let value = match auth.scheme {
-                Scheme::Bearer => format!("Bearer {secret}"),
+                Scheme::Bearer => {
+                    let mut token = secret.trim();
+                    while token
+                        .get(..7)
+                        .is_some_and(|p| p.eq_ignore_ascii_case("Bearer "))
+                    {
+                        token = token[7..].trim_start();
+                    }
+                    format!("Bearer {token}")
+                }
                 Scheme::Basic => {
                     let user = self.substitute(&auth.name, true)?;
                     if user.contains(':') {

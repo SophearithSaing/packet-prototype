@@ -143,7 +143,8 @@ impl Capture {
         }
         let redacted_url =
             display.display_url(&prepared.resolved.url[..url::Position::BeforeQuery]);
-        let private = prepared.resolved.query_credentials
+        let private = request.fields.capture.take().is_some()
+            || prepared.resolved.query_credentials
             || prepared.cookies.as_ref().is_some_and(|s| !s.is_empty())
             || request.fields.auth.header().is_some()
             || request

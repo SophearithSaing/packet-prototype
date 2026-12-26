@@ -1,4 +1,6 @@
 //! Saved templates and navigation. Responses, tasks and editor state stay in memory.
+mod captures;
+pub use captures::*;
 pub mod search;
 mod template;
 use serde::{Deserialize, Serialize};
@@ -259,6 +261,9 @@ impl Library {
                     containers.insert(entry.id);
                 }
                 Kind::Request(request) => {
+                    if let Some(rule) = &request.fields.capture {
+                        rule.validate()?;
+                    }
                     requests.insert(entry.id);
                     let mut labels = HashSet::new();
                     for case in &request.cases {

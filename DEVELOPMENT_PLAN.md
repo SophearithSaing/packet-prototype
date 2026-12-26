@@ -146,6 +146,15 @@ Screens: [Vim mode](packet-handoff/source/screens/vim/notes.md) · [Settings](pa
 
 **Exit:** Check dependency resolution, installation, launch, upgrade and removal with an isolated workspace. Verify the release tag, notes and downloaded package against the local build.
 
+### 12. Capture response values
+
+Screen: [Captures](packet-handoff/source/screens/captures/notes.md)
+
+- Save a JSON path or header mapping with the request and reuse the destination variable on a later send. Keep rules local and warn on export.
+- Apply only completed 2xx results to the environment selected at dispatch. Mask credentials, record successful updates and warn when a refresh fails.
+
+**Exit:** Verify setup without a response, save and removal, secret and text reuse, independent target writes, failed and superseded updates, restart and redaction.
+
 ## Verification throughout development
 
 - **Layout:** Compare at 1440 × 900 logical pixels against the 3× exports. Start with a 56 px toolbar, 264 px explorer, 44 px request tabs and 36 px footer. Keep native title controls, 1 px dividers and wider resize hit areas. Collapse the explorer below 1180 px; stack editors below 940 px. Scroll results horizontally when 420 px per pane cannot fit. Test both sides of each breakpoint.
