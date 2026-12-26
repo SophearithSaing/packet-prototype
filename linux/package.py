@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build Packet's Debian package using the native Debian tools."""
 
+import argparse
 import gzip
 import json
 import os
@@ -27,6 +28,31 @@ def version():
     if not re.fullmatch(r"\d+\.\d+\.\d+", number):
         raise SystemExit("Expected a stable major.minor.patch version.")
     return number
+
+
+def check_release(tag):
+    if output("git", "status", "--porcelain"):
+        raise SystemExit("Commit or set aside local edits before publishing.")
+    commit = output("git", "rev-parse", "HEAD")
+    remote = output("gh", "api", f"repos/{{owner}}/{{repo}}/commits/{tag}", "--jq", ".sha")
+    if remote != commit:
+        raise SystemExit(f"GitHub tag {tag} does not match HEAD.")
+    return commit
+
+
+def release(number, notes):
+    tag = f"v{number}"
+    commit = check_release(tag)
+    os.environ["SOURCE_DATE_EPOCH"] = output("git", "show", "-s", "--format=%ct", commit)
+    archive = package(number, notes)
+    subprocess.run([sys.executable, "linux/test_package.py"], cwd=ROOT, check=True)
+    if check_release(tag) != commit:
+        raise SystemExit("The release commit changed during the build.")
+    subprocess.run(
+        ["gh", "release", "create", tag, str(archive), "--verify-tag",
+         "--title", f"Packet {tag}", "--notes-file", "-"],
+        input=notes.encode(), cwd=ROOT, check=True,
+    )
 
 
 def package(number, notes):
@@ -72,12 +98,16 @@ def package(number, notes):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 1:
-        sys.exit("Usage: python3 linux/package.py")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--publish", action="store_true", help="publish the tagged build on GitHub")
+    args = parser.parse_args()
     os.umask(0o022)
     try:
         number = version()
         notes = (ROOT / f"releases/v{number}.md").read_text()
-        print(package(number, notes))
+        if args.publish:
+            release(number, notes)
+        else:
+            print(package(number, notes))
     except (OSError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))

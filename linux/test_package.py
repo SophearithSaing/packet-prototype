@@ -6,12 +6,20 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import install
 import package
 
 
 class DebianPackage(unittest.TestCase):
+    def test_publish_requires_a_clean_checkout_and_matching_github_tag(self):
+        for answers, reason in [([" M Cargo.lock"], "local edits"), (["", "abc", "def"], "HEAD")]:
+            with patch.object(package, "output", side_effect=answers), patch.object(package, "package") as build:
+                with self.assertRaisesRegex(SystemExit, reason):
+                    package.release("0.1.0", "notes")
+                build.assert_not_called()
+
     def test_archive_matches_workspace_and_desktop_assets(self):
         number = package.version()
         archive = install.ROOT / f"target/debian/packet_{number}_amd64.deb"

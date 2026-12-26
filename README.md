@@ -3,6 +3,24 @@
 Packet is a keyboard-first desktop HTTP client in early development. See the
 [development plan](DEVELOPMENT_PLAN.md) and [milestone logs](dev-logs/).
 
+## Install a Linux release
+
+On Ubuntu 24.04 or Zorin OS 18 (x86-64), download the `.deb` from
+[GitHub Releases](https://github.com/SophearithSaing/packet-prototype/releases/latest).
+From the download directory, use the file name for your version:
+
+```sh
+sudo apt install ./packet_0.1.0_amd64.deb
+```
+
+Open **Packet** from the applications menu. For updates, install the newer
+`.deb` the same way. `sudo apt remove packet` leaves your workspace intact.
+
+If you previously ran `python3 linux/install.py`, your per-user launcher
+takes precedence. After installing the package, run
+`python3 linux/install.py --uninstall` in the checkout to switch to
+`/usr/bin/packet`. Both installations use the same workspace.
+
 ## Build from source
 
 Use a recent stable version of [Rust](https://rustup.rs/) (tested with 1.100.1).
@@ -352,12 +370,30 @@ and `desktop-file-utils` alongside the Linux build dependencies. Run:
 
 ```sh
 python3 linux/package.py
+python3 linux/test_package.py
 ```
 
 The package appears in `target/debian/`. The builder uses the Cargo
 workspace version, the corresponding notes in `releases/vX.Y.Z.md` and
 the native system libraries. Build on the oldest supported distribution
 to keep the required glibc version compatible.
+
+### Publish a GitHub release
+
+Update the workspace version and `Cargo.lock`. Write `releases/vX.Y.Z.md`
+with short bullet points under **Changes** and **Fixes**. Commit the changes,
+run the checks above and test the package. With GitHub CLI authenticated,
+tag that commit and publish it, replacing `vX.Y.Z` with the actual version:
+
+```sh
+git tag vX.Y.Z
+git push origin refs/tags/vX.Y.Z
+python3 linux/package.py --publish
+```
+
+Publishing requires a clean checkout and a matching tag on GitHub. It
+rebuilds and checks the package, then creates a release with the `.deb`
+and the version's notes. A local build alone never creates a release.
 
 ### Credential store checks
 
