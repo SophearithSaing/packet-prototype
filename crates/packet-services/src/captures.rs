@@ -1,6 +1,6 @@
 //! Extract before redaction. Only sanitized response bytes reach the editor and history.
 use super::{Check, Reply};
-use packet_core::{CaptureRule, CaptureSource, sensitive};
+use packet_core::{CaptureRule, CaptureSource, bearer_token, sensitive};
 use serde::de::{Deserialize, Deserializer, Error, MapAccess, SeqAccess, Visitor};
 use serde_json::Value;
 
@@ -36,10 +36,7 @@ fn nonempty(value: String) -> Check<String> {
     }
 }
 
-fn extract(rule: &CaptureRule, reply: &Reply, body: Option<&mut Value>) -> Check<String> {
-    if !reply.status.starts_with('2') {
-        return Err("Capture skipped: expected a 2xx response.");
-    }
+fn candidate(rule: &CaptureRule, reply: &Reply, body: Option<&mut Value>) -> Check<String> {
     match rule.source {
         CaptureSource::Header => {
             let mut matches = reply
@@ -95,11 +92,13 @@ pub(super) fn process(reply: &mut Reply, rule: Option<&CaptureRule>) {
     } else {
         serde_json::from_slice::<Value>(&reply.data).ok()
     };
-    let value = rule.map(|r| extract(r, reply, body.as_mut()));
+    // Even an error response can repeat a credential in a diagnostic field.
+    // Use it for masking, then discard it unless the response succeeded.
+    let value = rule.map(|r| candidate(r, reply, body.as_mut()));
     let secret_rule = rule.filter(|r| r.secret);
     let secret = secret_rule
         .and_then(|_| value.as_ref()?.as_ref().ok())
-        .map(String::as_str);
+        .map(|value| bearer_token(value));
     let mut masked = 0;
     if let Some(json) = &mut body {
         if let Some(rule) = json_rule.filter(|r| r.secret)
@@ -127,12 +126,21 @@ pub(super) fn process(reply: &mut Reply, rule: Option<&CaptureRule>) {
         }) || secret.is_some_and(|s| header.contains(s))
             || (rule.is_some() && sensitive(name))
         {
+            if name.eq_ignore_ascii_case("content-type") {
+                reply.media_type = MASK.into();
+            }
             *header = MASK.into();
             masked += 1;
         }
     }
     reply.captures.masked = masked;
-    reply.captures.value = value;
+    reply.captures.value = value.map(|result| {
+        if reply.status.starts_with('2') {
+            result
+        } else {
+            Err("Capture skipped: expected a 2xx response.")
+        }
+    });
 }
 
 // serde_json::Value normally keeps the last duplicate, making captures ambiguous.
@@ -259,6 +267,27 @@ mod tests {
                 status.starts_with('2').then_some("private-1")
             );
             assert!(Captures::take(&mut result).is_err());
+        }
+    }
+
+    #[test]
+    fn mask_bearer_echoes_in_the_body_and_headers_before_returning_a_reply() {
+        let rule = CaptureRule {
+            secret: true,
+            ..rule()
+        };
+        for status in ["200 OK", "401 Unauthorized"] {
+            let mut r =
+                reply(r#"{"data":[{"id":"Bearer private-1"}],"details":["received private-1"]}"#);
+            r.status = status.into();
+            r.headers.push(("x-debug".into(), "private-1".into()));
+            process(&mut r, Some(&rule));
+            assert!(!r.text().unwrap().contains("private-1"));
+            assert_eq!(r.headers[0].1, MASK);
+            assert_eq!(
+                Captures::take(&mut Ok(r)).ok().as_deref(),
+                status.starts_with('2').then_some("Bearer private-1")
+            );
         }
     }
 

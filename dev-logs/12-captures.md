@@ -1,6 +1,6 @@
 # 12 — Capture response values
 
-Status: In progress
+Status: Completed
 
 **Problem:** A sign-in response can supply a credential needed by other requests.
 
@@ -17,3 +17,7 @@ Status: In progress
 **Problem:** Users need to configure a mapping before a response exists and check which request last set the value.
 
 **Decision:** Let users enter a path or header in Captures, select or create a variable and inspect its source and update time in Manage environments.
+
+**Problem:** A server can repeat a token without its Bearer prefix in an error message or response header.
+
+**Decision:** Mask the token with or without the prefix on both successful and failed responses.

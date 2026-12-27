@@ -290,6 +290,18 @@ pub fn sensitive(name: &str) -> bool {
     .any(|k| name.contains(k))
 }
 
+/// Return the credential as it appears after the Bearer scheme on the wire.
+pub fn bearer_token(secret: &str) -> &str {
+    let mut token = secret.trim();
+    while token
+        .get(..7)
+        .is_some_and(|p| p.eq_ignore_ascii_case("Bearer "))
+    {
+        token = token[7..].trim_start();
+    }
+    token
+}
+
 fn reference(value: &str) -> bool {
     value
         .strip_prefix("{{")
@@ -548,16 +560,7 @@ impl Target<'_> {
             }
             let secret = self.credential(auth)?;
             let value = match auth.scheme {
-                Scheme::Bearer => {
-                    let mut token = secret.trim();
-                    while token
-                        .get(..7)
-                        .is_some_and(|p| p.eq_ignore_ascii_case("Bearer "))
-                    {
-                        token = token[7..].trim_start();
-                    }
-                    format!("Bearer {token}")
-                }
+                Scheme::Bearer => format!("Bearer {}", bearer_token(&secret)),
                 Scheme::Basic => {
                     let user = self.substitute(&auth.name, true)?;
                     if user.contains(':') {
