@@ -10,6 +10,8 @@ path = "src/main.rs"
 
 [dependencies]
 accesskit = "0.24"
+async-channel = "2"
+time = "0.3"
 url = "2"
 packet-core = { path = "../packet-core" }
 packet-services = { path = "../packet-services" }
@@ -21,5 +23,4 @@ serde_json = { version = "1", features = ["preserve_order"] }
 
 [dev-dependencies]
 tempfile = "3"
-async-channel = "2"
 gpui = { version = "=0.3.0", features = ["test-support"] }

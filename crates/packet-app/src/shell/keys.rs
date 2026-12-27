@@ -76,6 +76,7 @@ fn label(binding: &KeyBinding, cx: &App) -> String {
             "alt-r" => "Request headers",
             "alt-a" => "Request authentication",
             "alt-d" => "Request body",
+            "alt-t" => "Capture response values",
             "alt-b" => "Response body",
             "alt-h" => "Response headers",
             "alt-c" => "Response cookies",

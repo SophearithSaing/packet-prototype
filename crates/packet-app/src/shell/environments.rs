@@ -121,13 +121,14 @@ impl Shell {
         if self.demo || self.phase != Phase::Ready || window.has_active_dialog(cx) {
             return;
         }
-        self.edit_environments(inspect, None, window, cx);
+        self.edit_environments(inspect, None, false, window, cx);
     }
 
     pub(super) fn edit_environments(
         &self,
         inspect: Option<Id>,
         repair: Option<WeakEntity<targets::Panel>>,
+        capture: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -147,7 +148,8 @@ impl Shell {
             if drafts.is_empty() {
                 drafts.push(DraftEnv::new(&Environment::new(""), window, cx));
             }
-            Manager {
+            let mut manager = Manager {
+                capture: None,
                 original: self.library.environments.clone(),
                 repair,
                 shell,
@@ -157,9 +159,29 @@ impl Shell {
                 error: None,
                 busy: false,
                 dirty: false,
+            };
+            if capture {
+                manager.active = Some(manager.drafts[index].id);
+                let name = input("", "Name", false, window, cx);
+                manager.capture = Some(name.clone());
+                manager.drafts[index].rows.push(VarRow {
+                    name,
+                    value: input("", "Set on next capture", true, window, cx),
+                    secret: Some(Id::new_v4()),
+                    revealed: false,
+                    loaded: false,
+                });
             }
+            manager
         });
-        let name = manager.read(cx).drafts[manager.read(cx).index].name.clone();
+        let state = manager.read(cx);
+        let draft = &state.drafts[state.index];
+        let name = state
+            .capture
+            .as_ref()
+            .filter(|_| !draft.original.name.is_empty())
+            .unwrap_or(&draft.name)
+            .clone();
         window.open_dialog(cx, move |dialog, window, _| {
             dialog
                 .title("Manage environments")
@@ -174,6 +196,7 @@ impl Shell {
 }
 
 struct Manager {
+    capture: Option<Entity<InputState>>,
     original: Vec<Environment>,
     repair: Option<WeakEntity<targets::Panel>>,
     shell: WeakEntity<Shell>,
@@ -427,6 +450,14 @@ impl Manager {
         }
         self.busy = true;
         let repair = self.repair.clone();
+        let created = self.capture.as_ref().and_then(|field| {
+            let draft = self.drafts.iter().find(|d| Some(d.id) == self.active)?;
+            let row = draft.rows.iter().find(|r| &r.name == field)?;
+            Some((
+                field.read(cx).value().trim().to_string(),
+                row.secret.is_some(),
+            ))
+        });
         self.error = None;
         cx.notify();
         let view = cx.weak_entity();
@@ -445,6 +476,14 @@ impl Manager {
                         });
                     } else {
                         window.close_dialog(cx);
+                        if let Some((name, secret)) = created
+                            && let Some(draft) = shell.drafts.get(shell.active)
+                        {
+                            draft.editor.update(cx, |editor, cx| {
+                                editor.capture_variable(name, secret, cx);
+                                editor.focus_capture(window, cx);
+                            });
+                        }
                         if let Some(panel) = repair {
                             let _ = panel.update(cx, |panel, cx| panel.repaired(shell, window, cx));
                         }
@@ -591,7 +630,28 @@ impl Manager {
                             .child(div().w(px(126.)).child("Type")),
                     )
                     .children(env.rows.iter().enumerate().map(|(i, row)| {
-                        bar(48.)
+                        let status = env
+                            .original
+                            .captures
+                            .get(row.name.read(cx).value().as_ref());
+                        let source = status.and_then(|status| {
+                            let (request, at) = status.updated?;
+                            let shell = self.shell.upgrade()?;
+                            let name = shell
+                                .read(cx)
+                                .library
+                                .get(request)
+                                .map_or("Deleted request", |e| e.name.as_str());
+                            let time = time::OffsetDateTime::from_unix_timestamp(at as i64).ok()?;
+                            Some(format!(
+                                "From {name} · {} {:02}:{:02}:{:02} UTC",
+                                time.date(),
+                                time.hour(),
+                                time.minute(),
+                                time.second()
+                            ))
+                        });
+                        let controls = bar(48.)
                             .px(px(2.))
                             .gap(px(4.))
                             .child(
@@ -662,7 +722,28 @@ impl Manager {
                                     .on_click(cx.listener(move |view, _, window, cx| {
                                         view.remove(Some(i), window, cx)
                                     })),
-                            )
+                            );
+                        div()
+                            .child(controls)
+                            .when_some(source, |item, text| {
+                                item.child(
+                                    div()
+                                        .px(px(8.))
+                                        .truncate()
+                                        .text_size(px(12.))
+                                        .text_color(rgb(MUTED))
+                                        .child(text),
+                                )
+                            })
+                            .when(status.is_some_and(|s| s.failed), |item| {
+                                item.child(
+                                    div()
+                                        .px(px(8.))
+                                        .text_size(px(12.))
+                                        .text_color(rgb(ERROR))
+                                        .child("Last capture failed. Previous value retained."),
+                                )
+                            })
                     })),
             )
             .child(div().text_color(rgb(MUTED)).text_size(px(12.)).child(
@@ -757,6 +838,7 @@ impl Render for Manager {
                     cx.listener(|view, _, window, cx| view.new_draft(false, window, cx)),
                 ));
         panel
+            .when(self.capture.is_some(), |panel| panel.child("Name the new variable and save to select it in Captures. Use Text only for non-sensitive values."))
             .child(
                 div()
                     .flex()

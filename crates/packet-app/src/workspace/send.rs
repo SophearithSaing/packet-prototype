@@ -159,17 +159,21 @@ impl Workspace {
                 )
             });
             let mut result = client.send(authorized).await;
-            if let Some((shell, ticket)) = ticket {
-                let _ = ui.update(|window, cx| {
+            // Publish the new response after its own environment change. Otherwise
+            // reconfiguration would immediately mark that response as previous.
+            if let Some((shell, ticket)) = ticket
+                && let Ok(Ok(completion)) = ui.update(|window, cx| {
                     shell.update(cx, |shell, cx| {
                         shell.finish_capture(
                             ticket,
                             packet_services::captures::Captures::take(&mut result),
                             window,
                             cx,
-                        );
+                        )
                     })
-                });
+                })
+            {
+                let _ = completion.recv().await;
             }
             if let Some((db, capture)) = capture {
                 let (result, error) = executor

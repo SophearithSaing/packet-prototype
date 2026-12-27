@@ -9,7 +9,7 @@ use std::{
 #[derive(Default)]
 pub(super) struct Queue {
     latest: HashMap<(Id, String), Id>,
-    writes: VecDeque<(Ticket, Check<String>)>,
+    writes: VecDeque<(Ticket, Check<String>, async_channel::Sender<()>)>,
     errors: HashMap<(Id, Id), &'static str>,
 }
 
@@ -63,9 +63,11 @@ impl Shell {
         result: Check<String>,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) {
-        self.captures.writes.push_back((ticket, result));
+    ) -> async_channel::Receiver<()> {
+        let (done, completion) = async_channel::bounded(1);
+        self.captures.writes.push_back((ticket, result, done));
         self.flush_captures(window, cx);
+        completion
     }
 
     // Rebase each completion on the most recent committed library. A comparison can
@@ -74,7 +76,7 @@ impl Shell {
         if self.phase != Phase::Ready {
             return;
         }
-        while let Some((ticket, result)) = self.captures.writes.pop_front() {
+        while let Some((ticket, result, done)) = self.captures.writes.pop_front() {
             if self.captures.latest.get(&ticket.destination) != Some(&ticket.run) {
                 continue;
             }
@@ -142,6 +144,7 @@ impl Shell {
                     cx.background_spawn(async move { Vault.discard(scope, old) })
                         .detach();
                 }
+                let _ = done.try_send(());
             });
             break;
         }
@@ -154,6 +157,95 @@ mod tests {
     use gpui::TestAppContext;
     use gpui_component::Root;
     use packet_core::{CaptureSource, Environment, Variable};
+
+    #[gpui::test]
+    fn configure_and_remove_without_a_response(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_component::init(cx);
+            bind_keys(cx);
+            crate::workspace::bind_keys(cx);
+        });
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("db");
+        let (mut db, mut library) = Store::open(&path).unwrap();
+        let env = Environment::new("Dev");
+        library.active_environment = Some(env.id);
+        library.environments.push(env);
+        let request = Request::new(Method::Post, "http://localhost".into());
+        let entry = Entry::new("Sign in", None, Kind::Request(request.into()));
+        library.tabs.push(entry.id);
+        library.active = Some(entry.id);
+        library.upsert(entry);
+        db.save(&library).unwrap();
+        let mut page = None;
+        let (_, cx) = cx.add_window_view(|window, cx| {
+            let shell = cx.new(|cx| {
+                let mut shell = Shell::empty(false, cx);
+                shell.store = Some(db);
+                shell.library = library;
+                shell.reopen(shell.library.active.unwrap(), window, cx);
+                shell
+            });
+            page = Some(shell.clone());
+            Root::new(shell, window, cx)
+        });
+        let page = page.unwrap();
+        let key = if cfg!(target_os = "macos") {
+            "cmd"
+        } else {
+            "ctrl"
+        };
+        let save = |cx: &mut gpui::VisualTestContext| {
+            cx.simulate_keystrokes(&format!("{key}-s"));
+            cx.run_until_parked();
+            Store::open(&path).unwrap().1
+        };
+        cx.simulate_keystrokes("alt-t");
+        cx.simulate_input("data.access_token");
+        assert!(
+            save(cx).entries[0]
+                .request()
+                .unwrap()
+                .fields
+                .capture
+                .is_none()
+        );
+        cx.simulate_keystrokes("tab enter");
+        cx.simulate_event(gpui::KeyUpEvent {
+            keystroke: gpui::Keystroke::parse("enter").unwrap(),
+        });
+        cx.update(|w, cx| assert!(w.has_active_dialog(cx)));
+        cx.simulate_input("api_token");
+        let vars = save(cx).environments;
+        assert_eq!(vars[0].variables[0].name, "api_token");
+        assert!(matches!(vars[0].variables[0].value, Value::Secret(_)));
+        let editor = cx.update(|_, cx| page.read(cx).drafts[0].editor.clone());
+        cx.update(|_, cx| assert!(editor.read(cx).send_snapshot(cx).is_err()));
+        let stored = save(cx);
+        assert_eq!(
+            stored.entries[0].request().unwrap().fields.capture,
+            Some(CaptureRule {
+                field: "data.access_token".into(),
+                source: CaptureSource::Json,
+                variable: "api_token".into(),
+                secret: true,
+            })
+        );
+        cx.simulate_keystrokes("alt-1 alt-t");
+        cx.simulate_keystrokes(&format!("{key}-a backspace"));
+        cx.update(|_, cx| editor.update(cx, |v, cx| v.capture_variable(String::new(), false, cx)));
+        let stored = save(cx);
+        assert_eq!(vars, stored.environments);
+        assert!(
+            stored.entries[0]
+                .request()
+                .unwrap()
+                .fields
+                .capture
+                .is_none()
+        );
+        cx.update(|_, cx| assert!(page.read(cx).client.get().is_none()));
+    }
 
     #[gpui::test]
     fn queued_writes_follow_dispatch_and_reject_superseded_results(cx: &mut TestAppContext) {
@@ -209,9 +301,26 @@ mod tests {
         cx.run_until_parked();
         let stored = saved();
         assert_eq!(stored.active_environment, Some(b));
+        let mut follow_up = Request::new(Method::Get, "http://localhost/orders".into());
+        follow_up
+            .fields
+            .headers
+            .push(packet_core::Field::new("X-Order-ID", "{{order_id}}"));
         for (env, value) in stored.environments.iter().zip(["0", "false"]) {
             assert_eq!(env.variables[0].value, Value::Text(value.into()));
             assert_eq!(env.captures["order_id"].updated.unwrap().0, id);
+            let resolved = packet_core::Target {
+                environment: Some(env),
+                credentials: &Vault,
+            }
+            .resolve(&follow_up, &Default::default())
+            .unwrap();
+            assert!(
+                resolved
+                    .headers
+                    .iter()
+                    .any(|(name, header)| { name == "x-order-id" && header == value })
+            );
         }
         cx.update(|w, cx| {
             page.update(cx, |s, cx| {

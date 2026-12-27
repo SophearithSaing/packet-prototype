@@ -457,8 +457,16 @@ impl Response {
                 metadata()
                     .child(div().min_w_0().truncate().child(reply.media_type.clone()))
                     .when(reply.captures.masked > 0, |row| {
-                        row.child(icon('\u{e899}'))
-                            .child(format!("{} masked", reply.captures.masked))
+                        let count = reply.captures.masked;
+                        let unit = if count == 1 { "value" } else { "values" };
+                        row.child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(6.))
+                                .child(icon('\u{e899}'))
+                                .child(format!("{count} {unit} masked")),
+                        )
                     })
                     .child(
                         control("wrap", Command::Wrap)

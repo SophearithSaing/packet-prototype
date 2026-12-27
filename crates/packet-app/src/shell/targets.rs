@@ -207,7 +207,7 @@ impl Panel {
         let inspect = self.environments.get(self.cursor).map(|e| e.id);
         let panel = cx.weak_entity();
         let _ = self.shell.update(cx, |shell, cx| {
-            shell.edit_environments(inspect, Some(panel), window, cx)
+            shell.edit_environments(inspect, Some(panel), false, window, cx)
         });
     }
 

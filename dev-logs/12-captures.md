@@ -13,3 +13,7 @@ Status: In progress
 **Problem:** A late response can overwrite a newer value or land in the wrong environment.
 
 **Decision:** Track sends per environment and variable, discard superseded writes and commit each remaining update through the workspace writer.
+
+**Problem:** Users need to configure a mapping before a response exists and check which request last set the value.
+
+**Decision:** Let users enter a path or header in Captures, select or create a variable and inspect its source and update time in Manage environments.

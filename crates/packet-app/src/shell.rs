@@ -42,6 +42,7 @@ actions!(
         NewRequest,
         FocusEnvironment,
         ManageEnvironments,
+        NewCaptureVariable,
         ManageCookies,
         ShowHistory,
         ShowSettings,
@@ -613,6 +614,11 @@ impl Render for Shell {
             )
             .on_action(cx.listener(|shell, _: &SetCollectionAuth, window, cx| {
                 shell.collection_auth(window, cx)
+            }))
+            .on_action(cx.listener(|shell, _: &NewCaptureVariable, window, cx| {
+                if shell.phase == Phase::Ready && !shell.demo && !window.has_active_dialog(cx) {
+                    shell.edit_environments(None, None, true, window, cx);
+                }
             }))
             .on_action(cx.listener(|shell, _: &ManageEnvironments, window, cx| {
                 shell.environments(None, window, cx)

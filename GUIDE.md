@@ -3,7 +3,8 @@
 [Quick start](README.md) · [Build from source](#build-from-source) ·
 [Use Packet](#use-packet) · [Import](#import-a-collection) · [Export](#export-a-collection) ·
 [History](#navigate-and-inspect-history) · [Settings](#settings) · [Vim](#edit-with-vim-keys) ·
-[Requests](#prepare-a-request) · [JWT](#generate-a-jwt) · [Compare environments](#compare-environments)
+[Requests](#prepare-a-request) · [Captures](#capture-response-values) ·
+[JWT](#generate-a-jwt) · [Compare environments](#compare-environments)
 
 [Checks](#check-a-change) · [Packaging](#build-a-debian-package) ·
 [Releases](#publish-a-github-release) · [Development plan](DEVELOPMENT_PLAN.md) ·
@@ -262,8 +263,8 @@ request to substitute a variable. Text values are stored in SQLite. Choose
 Secret before entering credentials. Secret values require a working OS
 credential store (Secret Service on Linux). There is no plaintext fallback.
 Duplicating an environment leaves secret values and session cookies behind.
-Changing the target cancels pending sends locally. Switch back to see the
-last response for that environment while the request remains open.
+Changing the target cancels preparation. Requests already sent finish in
+their original environment. Switch back to see that environment's response.
 
 Alt+A opens Auth. Choose a secret variable or store a credential for the
 current environment, then save the request. **Use as collection default**
@@ -278,9 +279,34 @@ including ones that do not qualify for storage.
 
 Inspect a response with Alt+B (body), Alt+H (headers), or Alt+C (received
 cookies). Alt+P switches pretty/raw JSON, Alt+F opens Find, Alt+W wraps lines,
-and Alt+X expands the pane. Ctrl+Shift+C copies the original text body or
-the displayed fields. Cookie values are masked until you choose Reveal.
+and Alt+X expands the pane. Ctrl+Shift+C copies the raw text body or
+the displayed fields. Captured secrets stay masked in both formats.
 Alt+Esc cancels a pending send.
+
+## Capture response values
+
+1. Select an environment and open the request that returns the value.
+2. Press **Alt+T** for **Captures**. Choose **JSON body** and enter a path
+   like `data.access_token` or `items[0].id`, or choose **Header** and enter
+   a header name. You can do this before sending the request.
+3. Choose a variable or select **New variable**, name it and save the
+   environment. New variables default to **Secret**. Use **Text** only
+   for non-sensitive values such as order IDs.
+4. Press **Ctrl+S** in the editor to save the mapping for all payloads.
+   Send the request. A completed 2xx response updates the variable.
+5. In another request, select **Auth → Bearer** and choose the secret
+   `{{api_token}}`, or use a variable reference in a header. Packet resolves
+   the value when you send that request.
+
+Each destination needs its own variable with the same name and type.
+Review shows pending writes. **Manage environments** shows the source and
+update time. Failed captures keep the previous value and warn on reuse.
+Empty, null, missing, ambiguous and structured values are skipped; `0` and
+`false` are valid. A newer send or manual change takes precedence.
+
+To remove the mapping, erase the field, choose **Clear selection** in the
+variable menu and save. The variable stays in the environment. Capture
+rules stay local and are omitted from collection exports and history.
 
 ## Generate a JWT
 

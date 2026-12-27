@@ -1,4 +1,5 @@
 mod auth;
+mod captures;
 mod fields;
 mod jwt;
 pub(crate) mod response;
@@ -79,6 +80,7 @@ pub type SharedClient = Rc<OnceCell<Result<HttpClient, &'static str>>>;
 pub struct Workspace {
     pub source: Option<(gpui::WeakEntity<crate::shell::Shell>, Id)>,
     saved_capture: Option<packet_core::CaptureRule>,
+    capture: captures::Panel,
     preferences: packet_core::Preferences,
     pub history: Option<(packet_services::history::History, String)>,
     pub history_warning: Option<String>,
@@ -280,6 +282,7 @@ impl Workspace {
         Self {
             source: None,
             saved_capture: request.fields.capture.clone(),
+            capture: captures::Panel::new(request.fields.capture.as_ref(), window, cx),
             history: None,
             preferences: Default::default(),
             history_warning: request
@@ -421,6 +424,7 @@ impl Workspace {
                 _ if self.vim_origin(window, cx).is_some() => window.focused(cx).unwrap(),
                 fields::Page::Body => case.body.focus_handle(cx),
                 fields::Page::Auth => self.auth_panel.focus.clone(),
+                fields::Page::Captures => self.capture.field.focus_handle(cx),
                 _ => self.table.focus(cx),
             });
         }
@@ -504,6 +508,9 @@ impl Workspace {
     }
 
     fn body_pane(&self, cx: &Context<Self>) -> Div {
+        if self.table.page == fields::Page::Captures {
+            return self.captures_pane(cx);
+        }
         if self.table.page == fields::Page::Auth {
             return self.auth_pane(cx);
         }
@@ -852,6 +859,25 @@ impl Render for Workspace {
                     .unwrap()
                     .read(cx)
                     .footer(self.demo, window, cx)
+            } else if self.table.page == fields::Page::Captures {
+                bar(36.)
+                    .bg(rgb(CANVAS))
+                    .text_size(px(12.))
+                    .text_color(rgb(MUTED))
+                    .child(icon('\u{e312}'))
+                    .child("Shortcuts")
+                    .child(keys::hint(&crate::shell::ShowShortcuts, cx))
+                    .child(div().ml_auto().child("Save request"))
+                    .child(keys::hint(&crate::shell::SaveRequest, cx))
+                    .child("Switch pane")
+                    .child("F6")
+                    .when(
+                        !self.demo && window.viewport_size().width >= px(760.),
+                        |row| {
+                            row.child("Send to multiple environments")
+                                .child(keys::hint(&crate::shell::ReviewTargets, cx))
+                        },
+                    )
             } else {
                 bar(36.)
                     .bg(rgb(CANVAS))

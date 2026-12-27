@@ -44,6 +44,7 @@ Press **`Ctrl+/`** to search all shortcuts.
 | Find a saved request | `Ctrl+P` |
 | New request / collection | `Ctrl+N` / `Ctrl+Shift+N` |
 | Focus the URL | `Ctrl+L` |
+| [Capture response values](GUIDE.md#capture-response-values) | `Alt+T` |
 | Save request | `Ctrl+S` |
 | Send / cancel | `Ctrl+Enter` / `Alt+Esc` |
 | Review multiple environments | `Ctrl+Shift+Enter` |

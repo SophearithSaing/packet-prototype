@@ -8,6 +8,7 @@ pub(super) enum Page {
     Params,
     Headers,
     Auth,
+    Captures,
     #[default]
     Body,
 }
@@ -23,6 +24,7 @@ pub(super) fn bind_keys(cx: &mut App) {
             ("alt-r", Page::Headers),
             ("alt-a", Page::Auth),
             ("alt-d", Page::Body),
+            ("alt-t", Page::Captures),
         ]
         .map(|(key, page)| KeyBinding::new(key, Section(page), Some("Workspace"))),
     );
@@ -236,6 +238,11 @@ impl Workspace {
             panel.clear_preview();
         }
         self.check_references(cx);
+        if page == Page::Captures {
+            self.capture.field.focus_handle(cx).focus(window, cx);
+            cx.notify();
+            return;
+        }
         if page == Page::Body {
             self.select(self.active, window, cx);
             return;
@@ -347,8 +354,8 @@ impl Workspace {
                 .count()
         };
         bar(48.)
-            .px(px(12.))
-            .gap(px(4.))
+            .px(px(8.))
+            .gap(px(2.))
             .children(
                 [
                     ("Params", Page::Params, count(&self.fields.params)),
@@ -359,10 +366,16 @@ impl Workspace {
                     ),
                     ("Auth", Page::Auth, 0),
                     ("Body", Page::Body, 0),
+                    (
+                        "Captures",
+                        Page::Captures,
+                        usize::from(self.fields.capture.is_some()),
+                    ),
                 ]
                 .into_iter()
                 .map(|(name, page, n)| {
                     button(name)
+                        .px(px(7.))
                         .h_full()
                         .rounded_none()
                         .child(name)
