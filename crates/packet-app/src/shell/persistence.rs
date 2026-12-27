@@ -1,4 +1,6 @@
 use super::*;
+use packet_core::Credentials;
+use packet_services::credentials::Vault;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Close {
@@ -72,7 +74,22 @@ impl Shell {
         done: impl FnOnce(&mut Self, Result<(), &'static str>, &mut Window, &mut Context<Self>)
         + 'static,
     ) {
+        self.write_with_secrets(next, vec![], window, cx, done);
+    }
+
+    pub(super) fn write_with_secrets(
+        &mut self,
+        next: Library,
+        writes: Vec<(Id, Id, String)>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        done: impl FnOnce(&mut Self, Result<(), &'static str>, &mut Window, &mut Context<Self>)
+        + 'static,
+    ) {
         let Some(mut store) = self.store.take() else {
+            cx.defer_in(window, move |shell, window, cx| {
+                done(shell, Err("Workspace busy. Try again."), window, cx)
+            });
             return;
         };
         self.phase = Phase::Saving;
@@ -96,7 +113,16 @@ impl Shell {
         self.error = None;
         cx.notify();
         let save = cx.background_spawn(async move {
-            let result = store.save(&next);
+            // All keys are fresh. Publish their references together or keep the old ones.
+            let result = writes
+                .iter()
+                .try_for_each(|(scope, key, text)| Vault.write(Some(*scope), *key, text))
+                .and_then(|()| store.save(&next));
+            if result.is_err() {
+                for (scope, key, _) in writes {
+                    Vault.discard(scope, key);
+                }
+            }
             (store, next, result)
         });
         cx.spawn_in(window, async move |shell, cx| {
@@ -110,6 +136,7 @@ impl Shell {
                     });
                 }
                 if result.is_ok() {
+                    shell.captures.invalidate_changes(&shell.library, &next);
                     for old in &shell.library.environments {
                         if !next.environments.iter().any(|e| e.id == old.id)
                             && let Ok(mut jars) = shell.jars.lock()
@@ -126,6 +153,7 @@ impl Shell {
                     shell.library = next;
                 }
                 done(shell, result, window, cx);
+                shell.flush_captures(window, cx);
                 cx.notify();
             });
         })

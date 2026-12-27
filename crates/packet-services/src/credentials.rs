@@ -5,6 +5,16 @@ use packet_core::{Check, Credentials, Id};
 pub struct Vault;
 const UNAVAILABLE: &str = "Credential store unavailable or locked. No plaintext fallback is used.";
 
+impl Vault {
+    // Best effort: a key may already have been removed outside Packet.
+    pub fn discard(&self, scope: Id, key: Id) {
+        #[cfg(any(target_os = "linux", target_os = "macos", windows))]
+        if let Ok(entry) = entry(Some(scope), key) {
+            let _ = entry.delete_credential();
+        }
+    }
+}
+
 #[cfg(any(target_os = "linux", target_os = "macos", windows))]
 fn entry(scope: Option<Id>, key: Id) -> Check<keyring::Entry> {
     keyring::Entry::new("Packet", &format!("{}:{key}", scope.unwrap_or_default()))

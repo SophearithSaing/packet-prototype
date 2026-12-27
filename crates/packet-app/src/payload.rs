@@ -20,6 +20,8 @@ pub struct Payload {
 }
 
 pub struct Pending {
+    pub dispatched: bool,
+    pub scope: Option<Id>,
     pub run_id: u64,
     pub edited: bool,
     pub task: Task<()>,

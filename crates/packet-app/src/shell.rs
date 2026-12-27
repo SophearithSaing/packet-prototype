@@ -1,3 +1,4 @@
+pub(crate) mod captures;
 mod cookies;
 mod create;
 mod environments;
@@ -232,6 +233,7 @@ enum Phase {
 }
 
 pub struct Shell {
+    captures: captures::Queue,
     history: Option<history::Page>,
     journal: Option<packet_services::history::History>,
     run: Option<results::Run>,
@@ -276,6 +278,7 @@ impl Shell {
 
     fn empty(demo: bool, cx: &mut Context<Self>) -> Self {
         Self {
+            captures: Default::default(),
             history: None,
             journal: None,
             run: None,
@@ -310,7 +313,9 @@ impl Shell {
         };
         let editor =
             cx.new(|cx| Workspace::restore(self.demo, request, self.client.clone(), window, cx));
+        let shell = cx.weak_entity();
         editor.update(cx, |view, cx| {
+            view.source = Some((shell, entry.id));
             view.history = self.journal.clone().map(|h| (h, entry.name.clone()));
             view.configure(&self.library, &self.library, entry.parent, &self.jars, cx)
         });
@@ -803,6 +808,12 @@ impl Render for Shell {
             .overflow_hidden();
         let main = if let Some(draft) = self.drafts.get(self.active) {
             main.child(self.request_tabs(cx))
+                .when_some(
+                    self.library
+                        .active_environment
+                        .and_then(|env| self.captures.error(draft.id, env)),
+                    |main, message| main.child(bar(36.).text_color(rgb(ERROR)).child(message)),
+                )
                 .child(div().flex_1().min_h_0().child(draft.editor.clone()))
         } else {
             main.child(self.welcome(cx))

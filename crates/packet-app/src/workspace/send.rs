@@ -59,13 +59,21 @@ impl Workspace {
             return;
         }
         self.expanded = false;
-        let mut request = self.snapshot(cx);
+        let mut request = match self.send_snapshot(cx) {
+            Ok(request) => request,
+            Err(error) => {
+                self.payloads[self.active].notice = Some(error);
+                cx.notify();
+                return;
+            }
+        };
         request.cases.retain(|case| case.id == request.selected);
         let selected = request.selected;
         let environment = self.environment.clone();
         let inherited = self.inherited.clone();
         let jars = self.jars.clone();
         let history = self.history.clone();
+        let source = self.source.clone();
         let network = self.preferences.network.clone();
         let executor = cx.background_executor().clone();
         let prepare = cx.background_spawn(async move {
@@ -104,19 +112,36 @@ impl Workspace {
                 false
             };
             let authorized = prepared.authorize(confirmed)?;
-            if !ui
-                .update(|_, cx| {
-                    view.upgrade().is_some_and(|v| {
-                        let current = v.read(cx);
-                        current.revision == revision
-                            && !current.target_pending
-                            && current.payloads[current.active].id == selected
-                    })
+            let ticket = ui
+                .update(|_, cx| -> packet_core::Check<_> {
+                    let editor = view.upgrade().ok_or("Editor closed.")?;
+                    editor.update(cx, |current, _| {
+                        let case = &mut current.payloads[current.active];
+                        if current.revision != revision
+                            || current.target_pending
+                            || current.environment != environment
+                            || case.id != selected
+                            || current.saved_capture != request.fields.capture
+                        {
+                            return Err("Inputs changed. Review and send again.");
+                        }
+                        case.pending
+                            .as_mut()
+                            .ok_or("Cancelled before sending.")?
+                            .dispatched = true;
+                        Ok(())
+                    })?;
+                    let Some(rule) = &request.fields.capture else {
+                        return Ok(None);
+                    };
+                    let (shell, id) = source.ok_or("Save the request before capturing.")?;
+                    let env = environment.as_ref().ok_or("Select an environment.")?;
+                    let ticket = shell
+                        .update(cx, |shell, _| shell.begin_capture(id, env.id, rule))
+                        .map_err(|_| "Workspace closed.")?;
+                    Ok(Some((shell, ticket)))
                 })
-                .unwrap_or(false)
-            {
-                return Err("Inputs changed. Review and send again.");
-            }
+                .map_err(|_| "Window closed.")??;
             let client = client
                 .get_or_init(HttpClient::new)
                 .as_ref()
@@ -133,7 +158,19 @@ impl Workspace {
                     ),
                 )
             });
-            let result = client.send(authorized).await;
+            let mut result = client.send(authorized).await;
+            if let Some((shell, ticket)) = ticket {
+                let _ = ui.update(|window, cx| {
+                    shell.update(cx, |shell, cx| {
+                        shell.finish_capture(
+                            ticket,
+                            packet_services::captures::Captures::take(&mut result),
+                            window,
+                            cx,
+                        );
+                    })
+                });
+            }
             if let Some((db, capture)) = capture {
                 let (result, error) = executor
                     .spawn(async move {
@@ -162,6 +199,8 @@ impl Workspace {
         let case = &mut self.payloads[self.active];
         case.notice = None;
         case.pending = Some(Pending {
+            dispatched: false,
+            scope: self.environment.as_ref().map(|env| env.id),
             run_id,
             edited: false,
             task: cx.spawn_in(window, async move |workspace, cx| {
@@ -199,6 +238,16 @@ impl Workspace {
             return;
         };
         let run = case.pending.take().unwrap();
+        if run.scope != self.environment.as_ref().map(|env| env.id) {
+            if let Ok(reply) = result {
+                case.inactive.insert(
+                    run.scope,
+                    super::Response::new(reply, run.edited, window, cx),
+                );
+            }
+            cx.notify();
+            return;
+        }
         match result {
             Ok(reply) => case.set_response(reply, run.edited, window, cx),
             Err(message) => case.notice = Some(message),

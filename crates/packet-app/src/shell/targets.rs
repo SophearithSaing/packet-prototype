@@ -34,7 +34,7 @@ impl Snapshot {
 }
 
 impl Shell {
-    pub(super) fn review(&self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn review(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.demo || self.phase != Phase::Ready || self.prompting || window.has_active_dialog(cx)
         {
             return;
@@ -44,12 +44,26 @@ impl Shell {
         };
         let editor = draft.editor.read(cx);
         let revision = editor.revision;
+        let request = match editor.send_snapshot(cx) {
+            Ok(request) => request,
+            Err(error) => {
+                self.error = Some(error);
+                cx.notify();
+                return;
+            }
+        };
         let current = Snapshot {
-            request: editor.snapshot(cx),
+            request,
             inherited: editor.inherited_auth(),
         };
         let (snapshot, choices) = if let Some(run) = &self.run {
-            (run.snapshot.clone(), run.ids())
+            let mut rerun = run.snapshot.clone();
+            rerun
+                .request
+                .fields
+                .capture
+                .clone_from(&current.request.fields.capture);
+            (rerun, run.ids())
         } else {
             (
                 current.clone(),
@@ -214,6 +228,12 @@ impl Panel {
                 let _ = writeln!(text, "{problem}");
             }
             if let Ok(preview) = &row.preview {
+                if let Some(rule) = &self.snapshot.request.fields.capture {
+                    let _ = writeln!(text, "Updates {} on a 2xx response", rule.variable);
+                }
+                if let Some(warning) = &preview.refresh_warning {
+                    let _ = writeln!(text, "{warning}");
+                }
                 let _ = writeln!(
                     text,
                     "{} {}",
@@ -400,7 +420,14 @@ impl Panel {
         let detail = if let Some(err) = problem {
             err.to_owned()
         } else if let Some(preview) = preview {
-            let mut detail = preview.variables.join(", ");
+            let mut details = preview.variables.clone();
+            if let Some(rule) = &self.snapshot.request.fields.capture {
+                details.insert(0, format!("Updates {} on 2xx", rule.variable));
+            }
+            if let Some(warning) = &preview.refresh_warning {
+                details.insert(0, warning.clone());
+            }
+            let mut detail = details.join(", ");
             if preview.body_substitutions {
                 detail.push_str(" · Payload substitutions");
             }

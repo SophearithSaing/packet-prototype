@@ -77,6 +77,8 @@ pub fn bind_keys(cx: &mut App) {
 pub type SharedClient = Rc<OnceCell<Result<HttpClient, &'static str>>>;
 
 pub struct Workspace {
+    pub source: Option<(gpui::WeakEntity<crate::shell::Shell>, Id)>,
+    saved_capture: Option<packet_core::CaptureRule>,
     preferences: packet_core::Preferences,
     pub history: Option<(packet_services::history::History, String)>,
     pub history_warning: Option<String>,
@@ -150,7 +152,8 @@ impl Workspace {
                 if let Some(response) = &mut case.response {
                     response.remask(window, cx);
                 }
-                if case.pending.take().is_some() {
+                if case.pending.as_ref().is_some_and(|run| !run.dispatched) {
+                    case.pending = None;
                     case.notice = Some("Cancelled · The server may have received this request.");
                 }
             }
@@ -167,6 +170,12 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.jars = jars.clone();
+        self.saved_capture = self
+            .source
+            .as_ref()
+            .and_then(|(_, id)| library.get(*id))
+            .and_then(packet_core::Entry::request)
+            .and_then(|r| r.fields.capture.clone());
         self.preferences = library.preferences.clone();
         self.auth_panel.collection = library.collection(parent).map(|e| e.name.clone());
         let environment = library.environment().cloned();
@@ -184,14 +193,12 @@ impl Workspace {
                 case.pending = None;
             }
             if before != after {
-                case.pending = None;
                 case.notice = None;
                 if let Some(result) = case.response.take() {
                     case.inactive.insert(before, result);
                 }
                 self.expanded = false;
             } else if self.environment != environment {
-                case.pending = None;
                 case.notice = None;
                 if let Some(result) = &mut case.response {
                     result.previous = true;
@@ -271,6 +278,8 @@ impl Workspace {
         tab_scroll.scroll_to_item(active);
         url.focus_handle(cx).focus(window, cx);
         Self {
+            source: None,
+            saved_capture: request.fields.capture.clone(),
             history: None,
             preferences: Default::default(),
             history_warning: request
@@ -323,6 +332,14 @@ impl Workspace {
                 })
                 .collect(),
         }
+    }
+
+    pub(crate) fn send_snapshot(&self, cx: &App) -> packet_core::Check<Request> {
+        let request = self.snapshot(cx);
+        if self.saved_capture != request.fields.capture {
+            return Err("Save your Captures changes before sending.");
+        }
+        Ok(request)
     }
 
     pub(super) fn edited(&mut self, cx: &mut Context<Self>) {

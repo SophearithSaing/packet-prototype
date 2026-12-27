@@ -162,6 +162,7 @@ impl Shell {
         F: Future<Output = Result<Reply, &'static str>> + 'static,
     {
         let id = Id::new_v4();
+        let request_id = self.drafts[self.active].id;
         let origin = self
             .run
             .as_ref()
@@ -171,8 +172,14 @@ impl Shell {
             .into_iter()
             .enumerate()
             .map(|(index, (target, job))| {
+                let ticket = snapshot
+                    .request
+                    .fields
+                    .capture
+                    .as_ref()
+                    .map(|rule| self.begin_capture(request_id, target.id, rule));
                 let pending = cx.spawn_in(window, async move |shell, cx| {
-                    let result = job.await;
+                    let mut result = job.await;
                     let _ = shell.update_in(cx, |shell, window, cx| {
                         let Some(run) = shell.run.as_mut().filter(|r| r.id == id) else {
                             return;
@@ -181,6 +188,12 @@ impl Shell {
                         if column.pending.take().is_none() {
                             return;
                         }
+                        let update = ticket.map(|ticket| {
+                            (
+                                ticket,
+                                packet_services::captures::Captures::take(&mut result),
+                            )
+                        });
                         column.outcome = match result {
                             Ok(reply) => {
                                 Outcome::Reply(Box::new(Response::new(reply, false, window, cx)))
@@ -191,6 +204,9 @@ impl Shell {
                         };
                         if column.focus.is_focused(window) && !window.has_active_dialog(cx) {
                             column.focus(window, cx);
+                        }
+                        if let Some((ticket, value)) = update {
+                            shell.finish_capture(ticket, value, window, cx);
                         }
                         cx.notify();
                     });
@@ -206,7 +222,7 @@ impl Shell {
             .collect();
         let mut run = Run {
             id,
-            request_id: self.drafts[self.active].id,
+            request_id,
             snapshot,
             origin,
             columns,
@@ -324,7 +340,13 @@ impl Shell {
         }
     }
 
-    fn column(&self, index: usize, column: &Column, cx: &Context<Self>) -> Stateful<Div> {
+    fn column(
+        &self,
+        request_id: Id,
+        index: usize,
+        column: &Column,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
         let target = &column.target;
         let control = |id: &'static str, cmd| {
             button(id).px(px(5.)).on_click(
@@ -391,6 +413,17 @@ impl Shell {
                     .truncate()
                     .child(target.origin.clone()),
             );
+        let header = header.when_some(
+            self.captures.error(request_id, target.id),
+            |row, message| {
+                row.child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(rgb(ERROR))
+                        .child(message),
+                )
+            },
+        );
         let content = if let Outcome::Reply(response) = &column.outcome {
             let reply = &response.reply;
             let success = reply.status.starts_with('2');
@@ -638,7 +671,7 @@ impl Shell {
                             .iter()
                             .enumerate()
                             .filter(|(i, _)| !run.expanded || *i == run.active)
-                            .map(|(i, c)| self.column(i, c, cx)),
+                            .map(|(i, c)| self.column(run.request_id, i, c, cx)),
                     ),
             )
             .child(

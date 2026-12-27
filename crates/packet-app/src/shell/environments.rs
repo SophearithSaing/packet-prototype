@@ -148,6 +148,7 @@ impl Shell {
                 drafts.push(DraftEnv::new(&Environment::new(""), window, cx));
             }
             Manager {
+                original: self.library.environments.clone(),
                 repair,
                 shell,
                 drafts,
@@ -173,6 +174,7 @@ impl Shell {
 }
 
 struct Manager {
+    original: Vec<Environment>,
     repair: Option<WeakEntity<targets::Panel>>,
     shell: WeakEntity<Shell>,
     drafts: Vec<DraftEnv>,
@@ -400,6 +402,17 @@ impl Manager {
             return;
         };
         let mut next = shell.read(cx).library.clone();
+        if shell.read(cx).phase != Phase::Ready {
+            self.error = Some("Workspace busy. Try again.");
+            cx.notify();
+            return;
+        }
+        if next.environments != self.original {
+            self.error =
+                Some("Variables changed while editing. Reopen environments to review them.");
+            cx.notify();
+            return;
+        }
         let mut writes = Vec::new();
         next.environments = self
             .drafts
@@ -416,42 +429,29 @@ impl Manager {
         let repair = self.repair.clone();
         self.error = None;
         cx.notify();
-        let store = cx.background_spawn(async move {
-            for (scope, key, text) in writes {
-                Vault.write(Some(scope), key, &text)?;
-            }
-            Ok::<_, &'static str>(())
-        });
-        cx.spawn_in(window, async move |view, cx| {
-            if let Err(error) = store.await {
-                let _ = view.update(cx, |view, cx| {
-                    view.busy = false;
-                    view.error = Some(error);
-                    cx.notify();
-                });
-                return;
-            }
-            let _ = cx.update(|window, cx| {
-                shell.update(cx, |shell, cx| {
-                    shell.write(next, window, cx, move |shell, result, window, cx| {
-                        if let Err(error) = result {
-                            let _ = view.update(cx, |view, cx| {
-                                view.busy = false;
-                                view.error = Some(error);
-                                cx.notify();
-                            });
-                        } else {
-                            window.close_dialog(cx);
-                            if let Some(panel) = repair {
-                                let _ =
-                                    panel.update(cx, |panel, cx| panel.repaired(shell, window, cx));
-                            }
+        let view = cx.weak_entity();
+        shell.update(cx, |shell, cx| {
+            shell.write_with_secrets(
+                next,
+                writes,
+                window,
+                cx,
+                move |shell, result, window, cx| {
+                    if let Err(error) = result {
+                        let _ = view.update(cx, |view, cx| {
+                            view.busy = false;
+                            view.error = Some(error);
+                            cx.notify();
+                        });
+                    } else {
+                        window.close_dialog(cx);
+                        if let Some(panel) = repair {
+                            let _ = panel.update(cx, |panel, cx| panel.repaired(shell, window, cx));
                         }
-                    });
-                })
-            });
-        })
-        .detach();
+                    }
+                },
+            );
+        });
     }
 
     fn reveal(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
