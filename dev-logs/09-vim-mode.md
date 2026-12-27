@@ -17,3 +17,7 @@ Status: Completed
 **Problem:** Repeating an insertion lost edits made with Backspace or Delete across the starting position.
 
 **Decision:** Record the replacement text and the number of characters removed on each side so repeat also works with multibyte text.
+
+**Problem:** The editor’s blinking caret showed through the Vim block cursor.
+
+**Decision:** Hide the caret only while drawing the focused editor’s Normal or Visual block, and keep the usual caret in Insert mode and prompts.

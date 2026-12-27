@@ -33,6 +33,50 @@ fn check(cx: &mut VisualTestContext, editor: &Entity<EditorState>, text: &str) {
 }
 
 #[gpui::test]
+fn only_one_cursor_is_painted_when_switching_modes(cx: &mut TestAppContext) {
+    let (view, _, cx) = start(cx, "");
+    let caret = rgb(0xe5319b).into();
+    cx.update(|_, cx| {
+        gpui_component::Theme::update(cx, |theme| {
+            theme.caret = caret;
+            theme.cursor_blink = gpui_component::input::CursorBlink::steady();
+        });
+    });
+    let cursors = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.update(|w, _| {
+            let quads = w.painted_quads();
+            let count = |color| {
+                quads
+                    .iter()
+                    .filter(|q| q.background.as_solid() == Some(color))
+                    .count()
+            };
+            (count(gpui::rgba(0x007e7677).into()), count(caret))
+        })
+    };
+    assert_eq!(cursors(cx), (1, 0), "Normal on an empty line");
+    cx.simulate_keystrokes("i");
+    assert_eq!(cursors(cx), (0, 1), "Insert");
+    cx.simulate_input("abc");
+    cx.simulate_keystrokes("escape v h");
+    assert_eq!(cursors(cx), (1, 0), "Visual");
+    cx.simulate_keystrokes("escape");
+    assert_eq!(cursors(cx), (1, 0), "Normal on a character");
+    cx.simulate_keystrokes("/");
+    assert_eq!(cursors(cx), (0, 1), "Search prompt");
+    cx.simulate_keystrokes("escape");
+    assert_eq!(cursors(cx), (1, 0), "Back in the editor");
+    cx.update(|_, cx| {
+        view.update(cx, |view, cx| {
+            view.preferences.vim = false;
+            cx.notify();
+        })
+    });
+    assert_eq!(cursors(cx), (0, 1), "Vim disabled");
+}
+
+#[gpui::test]
 fn change_quote_is_one_undo_step_and_repeat_uses_the_next_object(cx: &mut TestAppContext) {
     let original = r#"["SAVE20","foo"]"#;
     let (view, e, cx) = start(cx, original);

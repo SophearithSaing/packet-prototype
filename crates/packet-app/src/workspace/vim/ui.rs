@@ -1,6 +1,8 @@
 use super::*;
 use crate::shell::{ReviewTargets, ShowShortcuts};
 use gpui::{canvas, fill, rgba};
+use gpui_base::input::InputEditorStyle;
+use gpui_component::Theme;
 
 impl Vim {
     pub(crate) fn badge(&self) -> Stateful<Div> {
@@ -87,19 +89,48 @@ impl Vim {
         let head = self.visual.as_ref().map(|v| v.head);
         body.relative().child(
             canvas(
-                |_, _, _| (),
-                move |_, _, window, cx| {
+                move |_, window, cx| {
                     if !editor.focus_handle(cx).is_focused(window) {
-                        return;
+                        return None;
                     }
+                    // Editor installs the theme during layout. Override only this
+                    // editor's paint colors afterwards, before it draws the caret.
+                    // The next ordinary render restores the native Insert caret.
+                    editor.update(cx, |state, cx| {
+                        let theme = Theme::global(cx);
+                        let colors = &theme.highlight_theme.style;
+                        state.set_editor_style(InputEditorStyle {
+                            caret: gpui::transparent_black(),
+                            foreground: theme.foreground,
+                            muted_foreground: theme.muted_foreground,
+                            background: colors.editor_background.unwrap_or(theme.background),
+                            border: theme.border,
+                            selection: theme.selection,
+                            editor_active_line: colors.editor_active_line,
+                            editor_gutter_background: colors.editor_gutter_background,
+                            highlight_styles: theme.highlight_theme.clone(),
+                            ..Default::default()
+                        });
+                    });
+                    Some(editor)
+                },
+                move |_, editor, window, cx| {
+                    let Some(editor) = editor else { return };
                     let e = editor.read(cx);
                     let t = e.text();
                     let p = head.unwrap_or_else(|| normal(t, e.cursor()));
                     let Some(mut bounds) = e.range_to_bounds(&(p..p)) else {
                         return;
                     };
-                    bounds.size.width =
-                        px(f32::from(gpui_component::Theme::global(cx).mono_font_size) * 0.6);
+                    bounds.size.width = e
+                        .range_to_bounds(&(p..next(t, p)))
+                        .filter(|cell| {
+                            cell.size.height == bounds.size.height && cell.size.width > px(0.)
+                        })
+                        .map_or_else(
+                            || Theme::global(cx).mono_font_size * 0.6,
+                            |cell| cell.size.width,
+                        );
                     bounds.origin.y += px(3.);
                     bounds.size.height -= px(6.);
                     window.paint_quad(fill(bounds, rgba(0x007e7677)));
