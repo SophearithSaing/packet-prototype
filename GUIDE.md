@@ -22,7 +22,7 @@ takes precedence. After installing the package, run
 
 ## Build from source
 
-Use a recent stable version of [Rust](https://rustup.rs/) (tested with 1.100.1).
+Use a recent stable version of [Rust](https://rustup.rs/) (tested with 1.100.1 on Linux).
 Run the commands from the repository root, alongside `Cargo.toml`. Keep
 `packet-handoff/` in place because Packet embeds its assets at compile time.
 
@@ -70,18 +70,40 @@ cargo build --release --locked
 
 ### Windows (x64)
 
-Install [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/).
-Select **Desktop development with C++** and include the MSVC compiler and
-Windows SDK. Use the default x64 MSVC toolchain when installing Rust.
+Install [Rust](https://rustup.rs/) with the stable x64 MSVC toolchain and
+[Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)
+with **Desktop development with C++** and the Windows SDK. Allow about 7 GB
+of free space. On the Windows 11 x64 test PC, the first build took 27 minutes
+with Rust 1.101.0 and Windows SDK 10.0.26100.
 
-Open PowerShell in the repository root, then build and launch Packet:
+Close Packet and open PowerShell in the repository root. To install or update
+for your account:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\install.ps1
+```
+
+Open **Packet** from the Start menu. The shortcut points to
+`$HOME\.cargo\bin\packet.exe`, or `$env:CARGO_HOME\bin\packet.exe` if you
+set `CARGO_HOME`. If an existing **Packet** shortcut opens a different
+program, move it aside before retrying.
+
+To remove the app and shortcut, close Packet and run this with the same
+account and Cargo home. Your workspace and credentials are preserved.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\install.ps1 -Uninstall
+```
+
+To build and launch directly from the checkout:
 
 ```powershell
 cargo build --release --locked
 .\target\release\packet.exe
 ```
 
-The Windows build has not yet been verified.
+Windows release builds open without a console. Use a debug build to see logs
+and panic messages in the terminal.
 
 ### Development
 

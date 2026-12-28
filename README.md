@@ -13,16 +13,22 @@ sudo apt install ./packet_0.1.0_amd64.deb
 
 ## Install on Windows (x64)
 
-Install [Rust](https://rustup.rs/) and [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with **Desktop development with C++** and the Windows SDK.
-From the repository root, run in PowerShell:
+Install [Rust](https://rustup.rs/) (stable x64 MSVC) and [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with **Desktop development with C++** and the Windows SDK.
+Allow about 7 GB of free space. To install or update, close Packet and run this in PowerShell from the repository root:
 
 ```powershell
-cargo install --locked --path crates/packet-app
+powershell -ExecutionPolicy Bypass -File windows\install.ps1
+```
+
+To remove Packet and keep your workspace and credentials:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\install.ps1 -Uninstall
 ```
 
 ## Run
 
-Run `packet` in a terminal on either platform. On Linux, you can also open **Packet** from the applications menu.
+Open **Packet** from the Windows Start menu or Linux applications menu, or run `packet` in a terminal.
 Try `packet --demo` for an offline example that leaves your workspace untouched.
 
 ## Send your first request
