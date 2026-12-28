@@ -43,6 +43,20 @@ fn claims_have_their_own_keyboard_editor_and_expiration(cx: &mut TestAppContext)
         assert_eq!(v.fields.auth.jwt.as_ref().unwrap().minutes, Some(15));
     });
     cx.simulate_keystrokes("tab tab tab tab tab");
+    enter(cx);
+    cx.update(|_, cx| {
+        assert!(
+            workspace
+                .read(cx)
+                .fields
+                .auth
+                .jwt
+                .as_ref()
+                .unwrap()
+                .secret_base64
+        )
+    });
+    cx.simulate_keystrokes("tab");
     enter(cx); // Format focuses the claims editor
     cx.update(|w, cx| {
         assert!(
@@ -137,7 +151,7 @@ fn preview_copy_reveal_and_invalidation_are_local(cx: &mut TestAppContext) {
         let panel = workspace.read(cx).jwt.as_ref().unwrap();
         assert!(panel.token.is_some() && panel.reveal.is_none());
     });
-    cx.simulate_keystrokes("tab tab tab tab tab tab");
+    cx.simulate_keystrokes("tab tab tab tab tab tab tab");
     cx.update(|w, cx| {
         assert!(
             workspace

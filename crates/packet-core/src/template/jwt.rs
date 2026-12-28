@@ -21,7 +21,21 @@ impl JwtAlgorithm {
         }
     }
 
-    pub fn validate_key(self, key: &str) -> Check<()> {
+    pub fn validate_key(self, secret: &str, base64: bool) -> Check<()> {
+        self.key_bytes(secret, base64).map(drop)
+    }
+
+    fn key_bytes(self, secret: &str, base64: bool) -> Check<Vec<u8>> {
+        let key = if base64 {
+            use base64::engine::general_purpose::STANDARD_NO_PAD;
+            let text = secret.trim();
+            STANDARD
+                .decode(text)
+                .or_else(|_| STANDARD_NO_PAD.decode(text))
+                .map_err(|_| "The signing secret must be valid Base64.")?
+        } else {
+            secret.as_bytes().to_vec()
+        };
         match self {
             Self::HS256 if key.len() < 32 => {
                 return Err("HS256 needs at least 32 bytes of random key material.");
@@ -35,23 +49,26 @@ impl JwtAlgorithm {
             _ => {}
         }
         // Reject obvious repetitions. A length or diversity check cannot prove randomness.
-        if key
-            .chars()
-            .filter(|c| !c.is_whitespace())
-            .collect::<HashSet<_>>()
-            .len()
-            < 12
-            || (1..=16).any(|n| key.as_bytes()[n..] == key.as_bytes()[..key.len() - n])
-        {
+        let distinct = match std::str::from_utf8(&key) {
+            Ok(text) => text
+                .chars()
+                .filter(|c| !c.is_whitespace())
+                .collect::<HashSet<_>>()
+                .len(),
+            Err(_) => key.iter().collect::<HashSet<_>>().len(),
+        };
+        if distinct < 12 || (1..=16).any(|n| key[n..] == key[..key.len() - n]) {
             return Err("Choose a randomly generated signing secret without repeated patterns.");
         }
-        Ok(())
+        Ok(key)
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Jwt {
     pub algorithm: JwtAlgorithm,
+    #[serde(default)]
+    pub secret_base64: bool,
     pub claims: String,
     pub minutes: Option<u16>,
 }
@@ -60,6 +77,7 @@ impl Default for Jwt {
     fn default() -> Self {
         Self {
             algorithm: JwtAlgorithm::HS256,
+            secret_base64: false,
             claims: "{}".into(),
             minutes: Some(15),
         }
@@ -271,8 +289,8 @@ impl Target<'_> {
         }
         let jwt = auth.jwt.as_ref().ok_or(TEMPLATE)?;
         let claims = self.jwt_claims(auth)?;
-        let key = self.credential(auth)?;
-        jwt.algorithm.validate_key(&key)?;
+        let secret = self.credential(auth)?;
+        let key = jwt.algorithm.key_bytes(&secret, jwt.secret_base64)?;
         fn contains_key(json: &Json, key: &str) -> bool {
             match json {
                 Json::String(s) => s.contains(key),
@@ -283,7 +301,10 @@ impl Target<'_> {
                 _ => false,
             }
         }
-        if contains_key(&claims, &key) {
+        if contains_key(&claims, &secret)
+            || (jwt.secret_base64
+                && std::str::from_utf8(&key).is_ok_and(|k| contains_key(&claims, k)))
+        {
             return Err("Remove the signing secret from JWT claims.");
         }
         if claims.to_string().len() > LIMIT {
@@ -291,8 +312,7 @@ impl Target<'_> {
         }
         Ok(JwtSigner {
             claims,
-            key: EncodingKey::from_secret(key.as_bytes())
-                .map_err(|_| "Invalid JWT signing key.")?,
+            key: EncodingKey::from_secret(&key).map_err(|_| "Invalid JWT signing key.")?,
             algorithm: jwt.algorithm,
             minutes: jwt.minutes,
         })
@@ -456,11 +476,44 @@ mod tests {
     }
 
     #[test]
+    fn base64_signing_uses_the_decoded_bytes_and_checks_their_length() {
+        struct Encoded;
+        impl Credentials for Encoded {
+            fn read(&self, _: Option<Id>, _: Id) -> Check<String> {
+                Ok(STANDARD.encode(KEY))
+            }
+            fn write(&self, _: Option<Id>, _: Id, _: &str) -> Check<()> {
+                unreachable!()
+            }
+        }
+        let (env, mut auth) = fixture();
+        let sign = |auth: &Auth, credentials: &dyn Credentials| {
+            Target {
+                environment: Some(&env),
+                credentials,
+            }
+            .jwt_signer(auth)?
+            .sign_at(1000)
+        };
+        let expected = sign(&auth, &Keys).unwrap();
+        auth.jwt.as_mut().unwrap().secret_base64 = true;
+        assert_eq!(sign(&auth, &Encoded).unwrap(), expected);
+        assert!(sign(&auth, &Keys).is_err());
+        assert!(
+            JwtAlgorithm::HS256
+                .validate_key(&STANDARD.encode(&KEY[..31]), true)
+                .is_err()
+        );
+        auth.jwt.as_mut().unwrap().claims = format!(r#"{{"sub":"{KEY}"}}"#);
+        assert!(sign(&auth, &Encoded).is_err());
+    }
+
+    #[test]
     fn key_lengths_and_header_conflicts_are_checked() {
         for (alg, n) in JwtAlgorithm::ALL.into_iter().zip([32, 48, 64]) {
-            assert!(alg.validate_key(&KEY[..n - 1]).is_err());
-            assert!(alg.validate_key(&KEY[..n]).is_ok());
-            assert!(alg.validate_key(&"x".repeat(n)).is_err());
+            assert!(alg.validate_key(&KEY[..n - 1], false).is_err());
+            assert!(alg.validate_key(&KEY[..n], false).is_ok());
+            assert!(alg.validate_key(&"x".repeat(n), false).is_err());
         }
         let (env, auth) = fixture();
         let target = Target {

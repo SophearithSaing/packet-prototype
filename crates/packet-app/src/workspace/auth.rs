@@ -129,7 +129,12 @@ impl Workspace {
         if self.demo || window.has_active_dialog(cx) {
             return;
         }
-        let algorithm = self.fields.auth.jwt.as_ref().map(|j| j.algorithm);
+        let algorithm = self
+            .fields
+            .auth
+            .jwt
+            .as_ref()
+            .map(|j| (j.algorithm, j.secret_base64));
         let field = if algorithm.is_some() {
             "Signing secret"
         } else {
@@ -339,7 +344,7 @@ impl Workspace {
 }
 
 struct Direct {
-    algorithm: Option<packet_core::JwtAlgorithm>,
+    algorithm: Option<(packet_core::JwtAlgorithm, bool)>,
     value: Entity<InputState>,
     scope: Option<Id>,
     view: gpui::WeakEntity<Workspace>,
@@ -353,8 +358,8 @@ impl Direct {
             return;
         }
         let secret = self.value.read(cx).value().to_string();
-        if let Some(algorithm) = self.algorithm
-            && let Err(error) = algorithm.validate_key(&secret)
+        if let Some((algorithm, base64)) = self.algorithm
+            && let Err(error) = algorithm.validate_key(&secret, base64)
         {
             self.error = Some(error);
             cx.notify();

@@ -17,3 +17,7 @@ Status: Completed
 **Problem:** Users coming from Postman can confuse local signing with sending an existing token.
 
 **Decision:** Label local signing **JWT Bearer** and keep **Bearer** for existing tokens.
+
+**Problem:** Postman can decode Base64 signing secrets, and using the encoded text changes the signature.
+
+**Decision:** Store the encoding choice with the request and validate the decoded key before signing.

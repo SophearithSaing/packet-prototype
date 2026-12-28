@@ -422,6 +422,17 @@ impl Workspace {
                         )
                     }),
             )
+            .child(
+                Checkbox::new("jwt-secret-base64")
+                    .label("Secret is Base64 encoded")
+                    .checked(jwt.secret_base64)
+                    .on_change(cx.listener(|v, checked: &bool, _, cx| {
+                        if let Some(jwt) = &mut v.fields.auth.jwt {
+                            jwt.secret_base64 = *checked;
+                            v.auth_changed(cx);
+                        }
+                    })),
+            )
             .when_some(panel.error, |p, error| {
                 p.child(fine(error).text_color(rgb(ERROR)))
             })

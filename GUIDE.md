@@ -314,7 +314,9 @@ Press Alt+A and choose **JWT Bearer** to sign locally. For an existing token, ch
 **Bearer**. Select a **Secret** variable such as `{{jwt_secret}}` or use
 **Set secret…** to store a key for the current environment in the OS credential
 store. Use a randomly generated key of at least 32 bytes for HS256, 48 for
-HS384 or 64 for HS512. Packet uses the UTF-8 bytes of the entered text.
+HS384 or 64 for HS512. Packet uses the UTF-8 bytes of the entered text by
+default. If your key is Base64 encoded, check **Secret is Base64 encoded**
+before setting it. Packet checks the length after decoding.
 
 Enter a JSON object in **JWT payload**. All HTTP body tabs share these claims.
 **Format** indents only the claims. Inside the editor, Tab indents and, with

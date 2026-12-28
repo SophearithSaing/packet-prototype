@@ -221,9 +221,9 @@ fn each_buffer_finishes_insertion_and_cancels_pending_operators_on_blur(cx: &mut
             "123"
         )
     });
-    cx.simulate_keystrokes("alt-a up tab tab tab tab tab tab a");
+    cx.simulate_keystrokes("alt-a up tab tab tab tab tab tab tab a");
     cx.simulate_input("\"x\":1");
-    cx.simulate_keystrokes("escape alt-d alt-a tab tab tab tab tab tab");
+    cx.simulate_keystrokes("escape alt-d alt-a tab tab tab tab tab tab tab");
     cx.update(|_, cx| {
         assert_eq!(
             view.read(cx).snapshot(cx).fields.auth.jwt.unwrap().claims,
