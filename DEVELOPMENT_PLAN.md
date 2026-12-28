@@ -155,6 +155,13 @@ Screen: [Captures](packet-handoff/source/screens/captures/notes.md)
 
 **Exit:** Verify setup without a response, save and removal, secret and text reuse, independent target writes, failed and superseded updates, restart and redaction.
 
+### 13. Install Packet on Windows
+
+- Embed the app icon and hide the console for release builds.
+- Install from source for the current user with a Start menu shortcut. Keep the workspace and credentials when removing Packet.
+
+**Exit:** Verify the icon and console behavior in a Windows 11 x64 release build, launch the offline demo, and check installation, update, removal and reinstallation.
+
 ## Verification throughout development
 
 - **Layout:** Compare at 1440 × 900 logical pixels against the 3× exports. Start with a 56 px toolbar, 264 px explorer, 44 px request tabs and 36 px footer. Keep native title controls, 1 px dividers and wider resize hit areas. Collapse the explorer below 1180 px; stack editors below 940 px. Scroll results horizontally when 420 px per pane cannot fit. Test both sides of each breakpoint.

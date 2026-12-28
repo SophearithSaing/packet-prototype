@@ -1,0 +1,7 @@
+# 13 — Windows desktop
+
+Status: In progress
+
+**Problem:** GPUI needs an icon in the Windows executable to display Packet's branding.
+
+**Decision:** Embed eight sizes of the supplied app icon at resource ID 1.

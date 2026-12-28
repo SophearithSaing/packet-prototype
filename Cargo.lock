@@ -5078,6 +5078,7 @@ version = "0.1.0"
 dependencies = [
  "accesskit",
  "async-channel",
+ "embed-resource",
  "gpui",
  "gpui-base",
  "gpui-component",
