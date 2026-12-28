@@ -199,7 +199,7 @@ impl Workspace {
                 column().child(label("Auth type")).child(
                     Button::new("jwt-scheme")
                         .track_focus(&self.auth_panel.focus)
-                        .label("JWT")
+                        .label(Scheme::Jwt.label())
                         .dropdown_caret(true)
                         .dropdown_menu(move |mut menu, _, _| {
                             for scheme in auth::SCHEMES {

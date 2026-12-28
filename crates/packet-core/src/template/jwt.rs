@@ -267,7 +267,7 @@ impl Target<'_> {
 
     pub fn jwt_signer(&self, auth: &Auth) -> Check<JwtSigner> {
         if auth.scheme != Scheme::Jwt {
-            return Err("Choose JWT authentication.");
+            return Err("Choose JWT Bearer authentication.");
         }
         let jwt = auth.jwt.as_ref().ok_or(TEMPLATE)?;
         let claims = self.jwt_claims(auth)?;

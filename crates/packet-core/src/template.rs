@@ -116,7 +116,7 @@ impl Scheme {
             Self::Basic => "Basic",
             Self::HeaderKey => "API key · Header",
             Self::QueryKey => "API key · Query",
-            Self::Jwt => "JWT",
+            Self::Jwt => "JWT Bearer",
         }
     }
 }

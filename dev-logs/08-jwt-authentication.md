@@ -13,3 +13,7 @@ Status: Completed
 **Problem:** JWT claims are readable, and a preview can outlive the inputs used to sign it.
 
 **Decision:** Accept only Text variables in claims, clear the preview on edits or target changes and limit reveal to ten seconds.
+
+**Problem:** Users coming from Postman can confuse local signing with sending an existing token.
+
+**Decision:** Label local signing **JWT Bearer** and keep **Bearer** for existing tokens.

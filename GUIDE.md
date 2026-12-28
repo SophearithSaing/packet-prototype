@@ -310,7 +310,7 @@ rules stay local and are omitted from collection exports and history.
 
 ## Generate a JWT
 
-Press Alt+A and choose **JWT** to sign locally. For an existing token, choose
+Press Alt+A and choose **JWT Bearer** to sign locally. For an existing token, choose
 **Bearer**. Select a **Secret** variable such as `{{jwt_secret}}` or use
 **Set secret…** to store a key for the current environment in the OS credential
 store. Use a randomly generated key of at least 32 bytes for HS256, 48 for
