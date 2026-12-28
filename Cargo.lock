@@ -5074,7 +5074,7 @@ dependencies = [
 
 [[package]]
 name = "packet-app"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "accesskit",
  "async-channel",
@@ -5094,7 +5094,7 @@ dependencies = [
 
 [[package]]
 name = "packet-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
  "http",
@@ -5107,7 +5107,7 @@ dependencies = [
 
 [[package]]
 name = "packet-services"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cookie",
  "dirs",

@@ -8,7 +8,7 @@ For Ubuntu 24.04 or Zorin OS 18 (x86-64), [download the latest `.deb`](https://g
 From the download folder, install the version you downloaded:
 
 ```sh
-sudo apt install ./packet_0.1.0_amd64.deb
+sudo apt install ./packet_0.2.0_amd64.deb
 ```
 
 ## Install on Windows (x64)
