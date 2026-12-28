@@ -21,3 +21,7 @@ Status: Completed
 **Problem:** A field can have an ordinary name even when its schema marks it as confidential.
 
 **Decision:** Omit literal Postman secret fields and OpenAPI password and write-only values, including those described by local schema references.
+
+**Problem:** Postman JWT Bearer settings were lost during import, and manual headers could override the selected authentication.
+
+**Decision:** Copy the effective authentication onto each request, keep compatible signing settings and variable references, and warn when credentials or unsupported JWT requests are omitted.

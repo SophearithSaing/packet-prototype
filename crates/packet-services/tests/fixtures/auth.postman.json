@@ -1,0 +1,40 @@
+{
+  "info": {
+    "name": "Signed API",
+    "schema": "https://schema.postman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [{"key":"signing","value":"excluded-collection-secret"}],
+  "event": [{"listen":"prerequest","script":{"exec":["excluded-script"]}}],
+  "auth": {
+    "type":"jwt",
+    "jwt":[
+      {"key":"addTokenTo","value":"header","type":"string"},
+      {"key":"headerPrefix","value":"Bearer","type":"string"},
+      {"key":"algorithm","value":"HS384","type":"string"},
+      {"key":"secret","value":"{{signing}}","type":"string"},
+      {"key":"isSecretBase64Encoded","value":true,"type":"boolean"},
+      {"key":"header","value":"{\"alg\":\"HS256\",\"typ\":\"JWT\"}","type":"string"},
+      {"key":"payload","value":"{\"iss\":\"shop\",\"sub\":\"{{customer}}\",\"roles\":{{roles}}}","type":"string"}
+    ]
+  },
+  "item":[
+    {"name":"Orders","request":{
+      "method":"GET","url":"https://example.org/orders",
+      "header":[{"key":"authorization","value":"Bearer {{excluded-override}}"}]
+    }},
+    {"name":"Inventory","auth":{"type":"jwt","jwt":{
+      "algorithm":"HS512","secret":"{{inventory_key}}","header":{"typ":"JWT"},
+      "payload":{"sub":"{{customer}}","exp":2000000000}
+    }},"item":[
+      {"name":"Stock","request":{"method":"GET","url":"https://example.org/stock","auth":{"type":"inherit"}}},
+      {"name":"Public","request":{"method":"GET","url":"https://example.org/public","auth":{"type":"noauth"}}},
+      {"name":"Update","request":{"method":"POST","url":"https://example.org/update",
+        "auth":{"type":"jwt","jwt":[
+          {"key":"algorithm","value":"HS256"},
+          {"key":"secret","value":"excluded-literal"},
+          {"key":"payload","value":""}
+        ]}
+      }}
+    ]}
+  ]
+}

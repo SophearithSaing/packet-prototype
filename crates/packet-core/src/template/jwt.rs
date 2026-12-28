@@ -124,6 +124,15 @@ struct Template {
     bare: std::collections::HashMap<String, String>,
 }
 
+impl Template {
+    fn restore_placeholders(&self, mut text: String) -> String {
+        for (marker, key) in &self.bare {
+            text = text.replace(&format!("\"{marker}\""), &format!("{{{{{key}}}}}"));
+        }
+        text
+    }
+}
+
 impl Jwt {
     fn parse(&self) -> Result<Template, String> {
         if self.claims.len() > LIMIT {
@@ -201,11 +210,32 @@ impl Jwt {
 
     pub fn formatted(&self) -> Result<String, String> {
         let template = self.parse()?;
-        let mut text = serde_json::to_string_pretty(&template.value).map_err(|_| TEMPLATE)?;
-        for (marker, key) in template.bare {
-            text = text.replace(&format!("\"{marker}\""), &format!("{{{{{key}}}}}"));
+        let text = serde_json::to_string_pretty(&template.value).map_err(|_| TEMPLATE)?;
+        Ok(template.restore_placeholders(text))
+    }
+
+    /// Store only the parsed claims, so discarded duplicate fields cannot hide
+    /// literals in the source text. The review copy quotes bare placeholders.
+    pub fn normalize_claims_for_import(&mut self) -> Result<Json, String> {
+        fn restore(value: &mut Json, bare: &std::collections::HashMap<String, String>) {
+            match value {
+                Json::String(text) => {
+                    if let Some(key) = bare.get(text) {
+                        *text = format!("{{{{{key}}}}}");
+                    }
+                }
+                Json::Array(items) => items.iter_mut().for_each(|v| restore(v, bare)),
+                Json::Object(fields) => fields.values_mut().for_each(|v| restore(v, bare)),
+                _ => {}
+            }
         }
-        Ok(text)
+        let mut template = self.parse()?;
+        self.claims = template.restore_placeholders(template.value.to_string());
+        if self.claims.len() > LIMIT {
+            return Err("Keep JWT claims within 64 KiB.".into());
+        }
+        restore(&mut template.value, &template.bare);
+        Ok(template.value)
     }
 
     pub fn manual_expiration(&self) -> Result<bool, String> {

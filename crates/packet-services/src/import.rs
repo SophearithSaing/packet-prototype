@@ -340,6 +340,9 @@ impl Builder {
         if let Credential::Variable(key) = &auth.credential {
             self.preview.variables.insert(key.clone());
         }
+        if let Some(jwt) = &auth.jwt {
+            self.track(&jwt.claims);
+        }
         for case in &req.cases {
             self.track(&case.body);
         }

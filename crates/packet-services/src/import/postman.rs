@@ -1,10 +1,12 @@
 use super::*;
+use packet_core::{Jwt, JwtAlgorithm};
 
 pub(super) fn convert(doc: &Json, b: &mut Builder) -> Check<()> {
     if !matches!(
         string(&doc["info"]["schema"]),
         "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
             | "http://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+            | "https://schema.postman.com/json/collection/v2.1.0/collection.json"
     ) {
         return Err(
             "Expected Postman Collection v2.1 at info.schema or OpenAPI 3.0/3.1 at openapi.",
@@ -13,27 +15,45 @@ pub(super) fn convert(doc: &Json, b: &mut Builder) -> Check<()> {
     if !doc["item"].is_array() {
         return Err("Expected a request list at item.");
     }
-    let auth = authentication(&doc["auth"], &Auth::default(), b);
+    let auth = authentication(&doc["auth"], &Ok(Auth::default()), b);
     visit(doc, b.root(), &auth, b)
 }
 
-fn authentication(value: &Json, parent: &Auth, b: &mut Builder) -> Auth {
-    if value.is_null() {
+// Collection exports use key/value rows; the Postman SDK also accepts objects.
+fn parameter<'a>(params: &'a Json, key: &str) -> &'a Json {
+    if let Some(rows) = params.as_array() {
+        rows.iter()
+            .rev()
+            .find(|p| p["key"] == key && p["disabled"] != true)
+            .map_or(&Json::Null, |p| &p["value"])
+    } else {
+        &params[key]
+    }
+}
+
+fn bearer(value: &str) -> Option<&str> {
+    let (scheme, token) = value.trim_start().split_once(char::is_whitespace)?;
+    scheme.eq_ignore_ascii_case("bearer").then(|| token.trim())
+}
+
+fn authentication(value: &Json, parent: &Check<Auth>, b: &mut Builder) -> Check<Auth> {
+    if value.is_null() || value["type"] == "inherit" {
         return parent.clone();
     }
     let kind = string(&value["type"]);
-    let param = |key| {
-        array(&value[kind])
-            .iter()
-            .find(|p| p["key"] == key)
-            .map_or("", |p| string(&p["value"]))
-    };
+    let params = &value[kind];
+    let param = |key: &str| string(parameter(params, key));
     let mut auth = Auth {
         scheme: Scheme::None,
         ..Default::default()
     };
     let secret = match kind {
-        "noauth" => return auth,
+        "noauth" => return Ok(auth),
+        "jwt" => {
+            auth.scheme = Scheme::Jwt;
+            auth.jwt = Some(jwt(params, b)?);
+            param("secret")
+        }
         "bearer" => {
             auth.scheme = Scheme::Bearer;
             param("token")
@@ -48,29 +68,116 @@ fn authentication(value: &Json, parent: &Auth, b: &mut Builder) -> Auth {
             }
             param("password")
         }
-        "apikey" if matches!(param("in"), "header" | "query") && !param("key").is_empty() => {
-            auth.scheme = if param("in") == "header" {
-                Scheme::HeaderKey
+        "apikey" if matches!(param("in"), "" | "header" | "query") && !param("key").is_empty() => {
+            let key = param("key");
+            let value = param("value");
+            if param("in") != "query"
+                && key.eq_ignore_ascii_case("authorization")
+                && let Some(token) = bearer(value)
+            {
+                auth.scheme = Scheme::Bearer;
+                token
             } else {
-                Scheme::QueryKey
-            };
-            auth.name = param("key").into();
-            param("value")
+                auth.scheme = if param("in") == "query" {
+                    Scheme::QueryKey
+                } else {
+                    Scheme::HeaderKey
+                };
+                auth.name = key.into();
+                value
+            }
         }
         _ => {
             b.warn("Unsupported authentication schemes skipped");
-            return auth;
+            return Ok(auth);
         }
     };
-    if let Some(key) = reference(secret) {
-        auth.credential = Credential::Variable(key.into());
-    } else {
-        b.warn(CREDENTIALS);
-    }
-    auth
+    auth.credential = credential(secret, auth.scheme, b);
+    Ok(auth)
 }
 
-fn visit(group: &Json, parent: Id, inherited: &Auth, b: &mut Builder) -> Check<()> {
+fn credential(secret: &str, scheme: Scheme, b: &mut Builder) -> Credential {
+    if let Some(key) = reference(secret) {
+        return Credential::Variable(key.into());
+    }
+    b.warn(if scheme == Scheme::Jwt {
+        "JWT Bearer signing secret required in Auth"
+    } else {
+        CREDENTIALS
+    });
+    Credential::Missing
+}
+
+fn json_text(value: &Json) -> String {
+    match value {
+        Json::Null => "{}".into(),
+        Json::String(s) if s.trim().is_empty() => "{}".into(),
+        Json::String(s) => s.clone(),
+        other => other.to_string(),
+    }
+}
+
+fn jwt(params: &Json, b: &mut Builder) -> Check<Jwt> {
+    let get = |key: &str| parameter(params, key);
+    let algorithm = match string(get("algorithm")) {
+        "HS256" => JwtAlgorithm::HS256,
+        "HS384" => JwtAlgorithm::HS384,
+        "HS512" => JwtAlgorithm::HS512,
+        _ => return Err("Requests skipped: JWT Bearer requires HS256, HS384 or HS512"),
+    };
+    let prefix = get("headerPrefix");
+    if !(get("addTokenTo").is_null() || matches!(get("addTokenTo").as_str(), Some("" | "header")))
+        || (!prefix.is_null() && !string(prefix).eq_ignore_ascii_case("Bearer"))
+    {
+        return Err("Requests skipped: JWT requires an Authorization Bearer header");
+    }
+    let header = serde_json::from_str::<Json>(&json_text(get("header"))).ok();
+    if !header
+        .as_ref()
+        .and_then(Json::as_object)
+        .is_some_and(|map| {
+            map.iter()
+                .all(|(k, v)| k == "alg" || (k == "typ" && v == "JWT"))
+        })
+    {
+        return Err("Requests skipped: unsupported custom JWT headers");
+    }
+    let secret_base64 = match get("isSecretBase64Encoded") {
+        Json::Null => false,
+        Json::Bool(value) => *value,
+        Json::String(s) if s == "false" || s.is_empty() => false,
+        Json::String(s) if s == "true" => true,
+        _ => return Err("Requests skipped: unknown JWT secret encoding"),
+    };
+    let mut jwt = Jwt {
+        algorithm,
+        secret_base64,
+        claims: json_text(get("payload")),
+        // Postman adds no automatic expiration. Keep any explicit exp claim.
+        minutes: None,
+    };
+    let Ok(mut claims) = jwt.normalize_claims_for_import() else {
+        b.warn("Invalid JWT payload omitted; enter claims in Auth");
+        jwt.claims.clear();
+        return Ok(jwt);
+    };
+    let before = b.preview.warnings.get(CREDENTIALS).copied();
+    b.scrub(&mut claims);
+    let secret = string(get("secret"));
+    let repeats_secret = !secret.is_empty() && reference(secret).is_none() && {
+        // Compare JSON-escaped text, including secrets containing quotes or backslashes.
+        let encoded = get("secret").to_string();
+        jwt.claims.contains(&encoded[1..encoded.len() - 1])
+    };
+    if before != b.preview.warnings.get(CREDENTIALS).copied() || repeats_secret {
+        // Never sign a silently altered set of claims.
+        b.warn("Sensitive JWT payload omitted; enter claims in Auth");
+        jwt.claims.clear();
+    }
+    Ok(jwt)
+}
+
+fn visit(group: &Json, parent: Id, inherited: &Check<Auth>, b: &mut Builder) -> Check<()> {
     for _ in array(&group["event"]) {
         b.warn("Postman scripts skipped");
     }
@@ -115,16 +222,32 @@ fn visit(group: &Json, parent: Id, inherited: &Auth, b: &mut Builder) -> Check<(
         } else {
             fields(&source["header"], b)
         };
-        req.fields.auth = authentication(&source["auth"], inherited, b);
+        req.fields.auth = match authentication(&source["auth"], inherited, b) {
+            Ok(auth) => auth,
+            Err(reason) => {
+                b.warn(reason);
+                continue;
+            }
+        };
+        let auth = &mut req.fields.auth;
         req.fields.headers.retain(|row| {
-            if row.name.eq_ignore_ascii_case("authorization")
-                && let Some((scheme, value)) = row.value.split_once(' ')
-                && scheme.eq_ignore_ascii_case("bearer")
-                && let Some(key) = reference(value)
+            if !row.name.eq_ignore_ascii_case("authorization") {
+                return true;
+            }
+            // Postman replaces manual Authorization headers when its authorizer sets one.
+            if auth
+                .header()
+                .is_some_and(|name| name.eq_ignore_ascii_case("authorization"))
             {
-                req.fields.auth = Auth {
+                b.warn("Manual Authorization headers replaced by Auth");
+                return false;
+            }
+            if matches!(auth.scheme, Scheme::None | Scheme::Inherit)
+                && let Some(token) = bearer(&row.value)
+            {
+                *auth = Auth {
                     scheme: Scheme::Bearer,
-                    credential: Credential::Variable(key.into()),
+                    credential: credential(token, Scheme::Bearer, b),
                     ..Default::default()
                 };
                 return false;

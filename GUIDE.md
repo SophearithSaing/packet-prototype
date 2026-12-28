@@ -130,6 +130,18 @@ from its contents:
   from the document or set `base_url` in your environment. Packet defaults
   to `{{base_url}}` and skips server overrides and external references.
 
+For Postman, Packet copies the effective **Bearer**, **Basic**, **API key**
+or **JWT Bearer** settings onto each request. Request settings override
+folder and collection defaults. Recreate referenced secrets in your
+environment or enter omitted credentials in **Auth** (Alt+A).
+
+JWT Bearer imports keep HS256, HS384 or HS512, the Base64 setting and
+compatible claims. Packet adds no expiration to imported tokens. Use **Text**
+variables for claims and a **Secret** for the signing key. If the preview
+flags invalid or sensitive claims, re-enter the payload before signing.
+Packet skips requests that require other algorithms, custom JWT headers,
+query placement or a prefix other than `Bearer`.
+
 Review the counts, skipped items and missing variables. Use Tab to move
 between controls and the arrow keys to switch formats. Enter a unique name,
 then press **Ctrl+Enter** (Command+Enter on macOS) to save and reveal the new
