@@ -1,3 +1,6 @@
+// Debug builds keep the console for logs and panics.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod demo;
 mod payload;
 mod shell;
